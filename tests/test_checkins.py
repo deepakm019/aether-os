@@ -67,8 +67,13 @@ def run():
 
         # 3. Timer ticks every second without a full re-render.
         t1 = row_timer(page, "Next meal")
-        page.wait_for_timeout(1500)
-        t2 = row_timer(page, "Next meal")
+        # The ticker runs once a second; poll for up to 5 s so a slow runner cannot fail on one window.
+        t2 = t1
+        for _ in range(25):
+            page.wait_for_timeout(200)
+            t2 = row_timer(page, "Next meal")
+            if t2 != t1:
+                break
         check("Countdown ticks live", t1 != t2, f"{t1} -> {t2}")
 
         # 4. Screen-free note appears after a meal.

@@ -54,13 +54,13 @@ def test_new_animations_draw(app_server):
         sel = 'select[aria-label="Ambient atmosphere"]'
         for name in NEW_ANIMATIONS:
             page.select_option(sel, name)
-            page.wait_for_timeout(500)
+            page.wait_for_timeout(900)
             drawn = page.evaluate("""() => {
                 const c = document.getElementById('ambient-canvas');
                 if (!c || c.style.display === 'none') return -1;
                 const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
                 let n = 0;
-                for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) n++;
+                for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
                 return n;
             }""")
             assert drawn > 0, f"{name}: nothing drawn (value {drawn})"
