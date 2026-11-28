@@ -708,6 +708,11 @@ html[data-palette=night]{--bg:#000000;--panel:#0b0b0d;--line:#1f1f24;--text:#e9e
 html[data-palette=contrast]{--bg:#000000;--panel:#000000;--line:#ffffff;--text:#ffffff;--muted:#e6e6e6;--muted2:#c4c4c4;--accent:#ffd60a;--accent2:#00e5ff}
 html[data-palette=ocean]{--bg:#0b1620;--panel:#102231;--line:#1f3a4f;--text:#e6f1f7;--muted:#93adbf;--muted2:#6b8799;--accent:#5fc9f8;--accent2:#7ef0d8}
 html[data-palette=forest]{--bg:#0d140f;--panel:#142019;--line:#243a2b;--text:#e9f2ea;--muted:#9db6a3;--muted2:#6f8a77;--accent:#8fdc9a;--accent2:#d6e26b}
+html[data-palette=sakura]{--bg:#1a1017;--panel:#241721;--line:#3a2435;--text:#f7e9f1;--muted:#c7a6b9;--muted2:#a0849a;--accent:#ff8fb8;--accent2:#ffd1e3}
+html[data-palette=desert]{--bg:#1d1610;--panel:#281e16;--line:#41322a;--text:#f6ead9;--muted:#c9b297;--muted2:#a08a70;--accent:#f0a34e;--accent2:#ffd18a}
+html[data-palette=midnight]{--bg:#0a0a1f;--panel:#12122b;--line:#26264a;--text:#e8e8ff;--muted:#a4a6d6;--muted2:#8285bb;--accent:#a99bff;--accent2:#5fd6ff}
+html[data-palette=paper]{--bg:#f7f4ec;--panel:#fffdf8;--line:#e3dccb;--text:#2b2a26;--muted:#5d5a50;--muted2:#7a7568;--accent:#3b6e5c;--accent2:#6aa58f}
+html[data-palette=glacier]{--bg:#eef6fb;--panel:#ffffff;--line:#d4e5f0;--text:#10263a;--muted:#4d6a80;--muted2:#6b8799;--accent:#1f7aa8;--accent2:#39b6c9}
 html[data-palette] body{background:var(--bg);color:var(--text)}
 html[data-palette] .sidebar{background:var(--panel);border-color:var(--line)}
 html[data-palette] .topbar{background:var(--bg);border-color:var(--line)}
@@ -5723,7 +5728,7 @@ const betaAck=()=>{try{return localStorage.getItem(BETA_KEY)==='1'}catch(e){retu
 function acceptBeta(){try{safeStorageSet(BETA_KEY,'1','Beta acknowledgement');localStorage.setItem('astralsurge.legal.ack.v1',JSON.stringify({version:'2026-10-07',at:Date.now(),scope:'privacy-terms-risk-acknowledgement'}))}catch(e){}if(isMinimalMode())startMinimalExpiryTimer();render()}
 function showBeta(){try{localStorage.removeItem(BETA_KEY);localStorage.removeItem('astralsurge.legal.ack.v1')}catch(e){}render()}
 /* ===== Ambient atmosphere layer ===== */
-const AMBIENT_TYPES=['Stars','Snow','Cosmic Dust','Night Drift','Off'];
+const AMBIENT_TYPES=['Stars','Snow','Cosmic Dust','Night Drift','Fireflies','Rain','Bubbles','Petals','Aurora','Off'];
 let __ambientRaf=0,__ambientLast=0,__ambientW=0,__ambientH=0,__ambientParticles=[],__ambientCtx=null;
 function ambientStrength(){return Math.max(10,Math.min(90,Number(state.settings.ambientStrength||45)))}
 function ambientOpacity(){return Math.max(10,Math.min(90,Number(state.settings.ambientOpacity||18)))}
@@ -5750,13 +5755,14 @@ function ambientSetup(){
  __ambientRaf=requestAnimationFrame(ambientFrame);
 }
 function ambientParticles(type,w,h,strength=45){
+ if(type==='Aurora')return[]; // Aurora is drawn as bands, not particles
  const mobile=w<700;
  const base=(w*h)/18000;
  const scale=.4+.6*(Math.max(10,Math.min(90,strength))-10)/80;
  const count=Math.min(mobile?48:120,Math.max(12,Math.round(base*scale)));
  const a=[];
  for(let i=0;i<count;i++){
-  a.push({x:Math.random()*w,y:Math.random()*h,r:.7+Math.random()*(type==='Snow'?1.6:1.4),a:Math.random(),phase:Math.random()*Math.PI*2,speed:.06+Math.random()*.16,drift:(Math.random()-.5)*.25,tw:.4+Math.random()*1.2,depth:.4+Math.random()*.7});
+  a.push({x:Math.random()*w,y:Math.random()*h,r:.7+Math.random()*(type==='Snow'||type==='Petals'?1.6:type==='Bubbles'?1.8:1.4),a:Math.random(),phase:Math.random()*Math.PI*2,speed:.06+Math.random()*.16,drift:(Math.random()-.5)*.25,tw:.4+Math.random()*1.2,depth:.4+Math.random()*.7,rot:Math.random()*6.283,vr:(Math.random()-.5)*.06});
  }
  return a;
 }
@@ -5770,10 +5776,66 @@ function ambientFrame(ts){
  drawAmbient(type,ts/1000,dt);
  __ambientRaf=requestAnimationFrame(ambientFrame);
 }
+/* More screen animations: aurora bands, rain streaks, fireflies, rising bubbles and falling petals. */
+function drawAurora(ctx,W,H,t,light){
+ const bands=[[74,222,128],[45,191,212],[168,85,247]];
+ for(let i=0;i<bands.length;i++){
+  const [r,g,b]=bands[i],base=H*(.22+i*.12),amp=H*(.05+i*.012);
+  const grad=ctx.createLinearGradient(0,base-amp,0,base+amp*3);
+  const a=light?.5:1;
+  grad.addColorStop(0,`rgba(${r},${g},${b},0)`);grad.addColorStop(.45,`rgba(${r},${g},${b},${(.28*a).toFixed(3)})`);grad.addColorStop(1,`rgba(${r},${g},${b},0)`);
+  ctx.beginPath();ctx.moveTo(0,0);
+  for(let x=0;x<=W+12;x+=12){
+   const y=base+Math.sin(x/W*Math.PI*2*(1+i*.35)+t*(.22+i*.09)+i)*amp+Math.sin(x/W*Math.PI*5+t*.4+i*2)*amp*.35;
+   ctx.lineTo(x,y);
+  }
+  ctx.lineTo(W,0);ctx.closePath();ctx.fillStyle=grad;ctx.fill();
+ }
+}
+function drawRain(ctx,W,H,k,light){
+ ctx.strokeStyle=light?'rgba(59,70,89,.55)':'rgba(190,210,235,.55)';ctx.lineWidth=1;ctx.lineCap='round';
+ ctx.beginPath();
+ for(const p of __ambientParticles){
+  p.y+=(p.speed*14+4)*k;p.x+=(1.4+p.drift)*k;
+  if(p.y>H+14){p.y=-14;p.x=Math.random()*(W+60)-30}
+  if(p.x>W+10)p.x=-30;
+  const len=8+p.depth*10;
+  ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-len*.3,p.y-len);
+ }
+ ctx.stroke();
+}
+function drawSpecial(type,ctx,W,H,t,k,light){
+ for(const p of __ambientParticles){
+  if(type==='Fireflies'){
+   p.x+=(Math.sin(t*.3+p.phase)*.35+p.drift*.6)*k;p.y+=Math.cos(t*.25+p.phase)*.3*k;
+   if(p.x>W+8)p.x=-8;if(p.x<-8)p.x=W+8;if(p.y>H+8)p.y=-8;if(p.y<-8)p.y=H+8;
+   const glow=Math.pow(Math.max(0,Math.sin(t*p.tw*.8+p.phase)),3);
+   ctx.fillStyle=light?'rgba(160,120,20,1)':'rgba(217,255,122,1)';
+   ctx.globalAlpha=Math.max(0,Math.min(1,.12+glow*.5));ctx.beginPath();ctx.arc(p.x,p.y,p.r*4,0,Math.PI*2);ctx.fill();
+   ctx.globalAlpha=Math.max(0,Math.min(1,.2+glow*.8));ctx.beginPath();ctx.arc(p.x,p.y,p.r*1.2,0,Math.PI*2);ctx.fill();
+  }else if(type==='Bubbles'){
+   p.y-=(p.speed*4+.6)*k;p.x+=Math.sin(t*1.5+p.phase)*.45*k;
+   if(p.y<-12){p.y=H+12;p.x=Math.random()*W}
+   ctx.strokeStyle=light?'rgba(30,90,130,1)':'rgba(170,230,255,1)';ctx.lineWidth=1;
+   ctx.globalAlpha=Math.max(0,Math.min(1,.3+p.a*.35));ctx.beginPath();ctx.arc(p.x,p.y,p.r*2.4,0,Math.PI*2);ctx.stroke();
+  }else{ // Petals: sway, tumble and drift down
+   p.y+=(p.speed*3+.5)*k;p.x+=(Math.sin(t*.9+p.phase)*.7+p.drift)*k;p.rot+=p.vr*k;
+   if(p.y>H+12){p.y=-12;p.x=Math.random()*W}
+   if(p.x>W+12)p.x=-12;if(p.x<-12)p.x=W+12;
+   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);
+   ctx.fillStyle=light?'rgba(214,110,150,1)':'rgba(255,183,208,1)';ctx.globalAlpha=Math.max(0,Math.min(1,.45+p.a*.4));
+   ctx.beginPath();ctx.ellipse(0,0,p.r*2.6,p.r*1.3,0,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
+ }
+ ctx.globalAlpha=1;
+}
 function drawAmbient(type,t,dt){
  const ctx=__ambientCtx;if(!ctx)return;
  const W=__ambientW,H=__ambientH,k=dt/16.7,light=document.documentElement.getAttribute('data-theme')==='light';
  ctx.clearRect(0,0,W,H);
+ if(type==='Aurora'){drawAurora(ctx,W,H,t,light);return}
+ if(type==='Rain'){drawRain(ctx,W,H,k,light);return}
+ if(type==='Fireflies'||type==='Bubbles'||type==='Petals'){drawSpecial(type,ctx,W,H,t,k,light);return}
  ctx.fillStyle=light?'#3b4659':'#ffffff';
  for(const p of __ambientParticles){
   let alpha;
@@ -6577,14 +6639,19 @@ function viewToday(){const f=facts(),rec=recommendation();const main=rec?rec.tit
 
 function viewVault(){return `<div class="page"><div class="split"><div><div class="eyebrow">Vault</div><div class="h1">Private by construction, not by promise.</div><div class="lead">Workspace persistence is IndexedDB-first and local to this browser. JSON state is compressed; unencrypted image attachments are stored separately, while encrypted vaults keep their attachments inside the encrypted snapshot.</div></div><button class="btn primary" onclick="backupWorkspace()">${state.vault.encryptionEnabled?'Export encrypted backup':'Back up'}</button></div>${recoveryPanel()}<section class="section grid grid-2"><div class="panel pad"><div class="eyebrow">Encryption</div><h2 style="margin:7px 0">${state.vault.encryptionEnabled?'AES-GCM vault enabled':'Local vault not yet encrypted'}</h2><div class="muted-line">PBKDF2-SHA-256 derives a wrapping key from your passphrase; a random AES data key encrypts the workspace. The passphrase is never stored in app storage.</div><div class="actions">${state.vault.encryptionEnabled?`<button class="btn primary" onclick="toggleLock()">${state.vault.locked?'Unlock':'Lock vault'}</button><button class="btn" onclick="setPassphrase()">Change passphrase</button>`:`<button class="btn primary" onclick="setPassphrase()">Enable encrypted vault</button>`}<button class="btn" onclick="recoveryImport()">Unlock with recovery key</button></div><div class="notice-strip" style="margin-top:14px"><div><b>Threat-model boundary</b><span>Encryption does not protect data while the vault is unlocked or against a compromised browser/device/extension.</span></div></div></div><div class="panel pad"><div class="eyebrow">Storage health</div><h2 style="margin:7px 0">IndexedDB storage</h2><div id="storage-health" class="muted-line">Checking browser storage…</div><div class="storage-meter" style="margin-top:10px"><i id="storage-bar"></i></div><div class="field-help" style="margin-top:9px">IndexedDB is the primary workspace store, JSON is compressed when the browser supports CompressionStream, and image attachments are externalized for unencrypted workspaces. Persistent storage is requested where supported. Browser quota/eviction still cannot be guaranteed away, so keep portable backups for anything you cannot afford to lose.</div></div></section><section class="section panel"><div class="panel-header"><h2>Recovery & restore</h2><small>explicit, encrypted when possible</small></div><div style="padding:18px"><div class="feature-grid"><div class="feature-card"><div class="eyebrow">Checkpoint</div><div style="margin-top:6px">${dateShort(state.vault.lastCheckpoint)}</div><div class="field-help" style="margin-top:5px">${state.vault.encryptionEnabled?'Stored as an encrypted checkpoint while the vault is unlocked.':'Stored in IndexedDB for this browser profile.'}</div><div class="actions"><button class="btn mini" onclick="createCheckpoint()">Create</button><button class="btn mini" onclick="compareCheckpoint()">Compare</button></div></div><div class="feature-card"><div class="eyebrow">Portable backup</div><div style="margin-top:6px">${dateShort(state.vault.lastBackup)}</div><div class="field-help" style="margin-top:5px">${state.vault.encryptionEnabled?'Encrypted backup envelope.':'Readable JSON backup.'}</div><div class="actions"><button class="btn mini primary" onclick="backupWorkspace()">Export</button><button class="btn mini" onclick="exportRecoveryNoImages()">Recovery · no images</button><button class="btn mini" onclick="fileRestore()">Restore</button></div></div></div></div></section><section class="section panel"><div class="panel-header"><h2>Security notes</h2><small>honest boundaries</small></div><div class="row"><div><div class="row-title">Primary storage</div><div class="row-meta">This build persists the workspace in IndexedDB first; small compatibility metadata may still use localStorage. PWA assets may be cached by the service worker.</div></div><span class="chip good">local</span></div><div class="row"><div><div class="row-title">Recovery key</div><div class="row-meta">Exported once when encryption is enabled. The app does not intentionally retain the recovery key in browser storage.</div></div><span class="chip good">offline</span></div><div class="row"><div><div class="row-title">Plaintext checkpoints</div><div class="row-meta">Disabled while encrypted-vault mode is active; old plaintext checkpoint keys are removed when an encrypted envelope is detected.</div></div><span class="chip accent">hardened</span></div><div class="row"><div><div class="row-title">Offline / install</div><div class="row-meta">Offline behavior depends on a valid service worker and secure hosting. This HTML cannot guarantee OS background execution.</div></div><span class="chip">best effort</span></div></section></div>`}
 
-function themeChoices(){return ['Dark','Light','Reading','Night','Contrast','Ocean','Forest','Auto']}
+function themeChoices(){return ['Dark','Light','Reading','Night','Contrast','Ocean','Forest','Sakura','Desert','Midnight','Paper','Glacier','Auto']}
 function themePalette(name){
  const p={
   Reading:{mode:'light',color:'#f4ecd8',accent:'#8a5a2b',accent2:'#b07d3f'},
   Night:{mode:'dark',color:'#000000',accent:'#8fb4ff',accent2:'#6ee7d0'},
   Contrast:{mode:'dark',color:'#000000',accent:'#ffd60a',accent2:'#00e5ff'},
   Ocean:{mode:'dark',color:'#0b1620',accent:'#5fc9f8',accent2:'#7ef0d8'},
-  Forest:{mode:'dark',color:'#0d140f',accent:'#8fdc9a',accent2:'#d6e26b'}
+  Forest:{mode:'dark',color:'#0d140f',accent:'#8fdc9a',accent2:'#d6e26b'},
+  Sakura:{mode:'dark',color:'#1a1017',accent:'#ff8fb8',accent2:'#ffd1e3'},
+  Desert:{mode:'dark',color:'#1d1610',accent:'#f0a34e',accent2:'#ffd18a'},
+  Midnight:{mode:'dark',color:'#0a0a1f',accent:'#a99bff',accent2:'#5fd6ff'},
+  Paper:{mode:'light',color:'#f7f4ec',accent:'#3b6e5c',accent2:'#6aa58f'},
+  Glacier:{mode:'light',color:'#eef6fb',accent:'#1f7aa8',accent2:'#39b6c9'}
  };
  return p[name]||null;
 }

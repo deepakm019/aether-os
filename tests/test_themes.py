@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 URL = os.environ.get("ASOS_URL", "http://127.0.0.1:8765/index.html")
 results = []
 
-THEMES = ["Dark", "Light", "Reading", "Night", "Contrast", "Ocean", "Forest", "Auto"]
+THEMES = ["Dark", "Light", "Reading", "Night", "Contrast", "Ocean", "Forest", "Sakura", "Desert", "Midnight", "Paper", "Glacier", "Auto"]
 # name -> (base mode, palette attr or None, body background rgb, accent hex, theme-color)
 EXPECT = {
     "Dark": ("dark", None, (12, 14, 17), "#9d88ff", None),
@@ -20,6 +20,11 @@ EXPECT = {
     "Contrast": ("dark", "contrast", (0, 0, 0), "#ffd60a", "#000000"),
     "Ocean": ("dark", "ocean", (11, 22, 32), "#5fc9f8", "#0b1620"),
     "Forest": ("dark", "forest", (13, 20, 15), "#8fdc9a", "#0d140f"),
+    "Sakura": ("dark", "sakura", (26, 16, 23), "#ff8fb8", "#1a1017"),
+    "Desert": ("dark", "desert", (29, 22, 16), "#f0a34e", "#1d1610"),
+    "Midnight": ("dark", "midnight", (10, 10, 31), "#a99bff", "#0a0a1f"),
+    "Paper": ("light", "paper", (247, 244, 236), "#3b6e5c", "#f7f4ec"),
+    "Glacier": ("light", "glacier", (238, 246, 251), "#1f7aa8", "#eef6fb"),
 }
 
 
