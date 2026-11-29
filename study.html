@@ -17,9 +17,11 @@
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;max-width:100%;overflow-x:hidden}
 body{min-height:100vh}
 .wrap{max-width:1100px;margin:0 auto;padding:20px 16px 32px}
-header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
-.eyebrow{font-family:var(--font);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 6px}
-h1{font-size:1.6rem;font-weight:800;letter-spacing:-.02em;margin:0;color:var(--text)}
+header.top{margin-bottom:18px}
+.eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:0 0 8px}
+.h1{font-size:clamp(28px,4vw,34px);letter-spacing:-.035em;line-height:1.12;margin:0;padding-bottom:.1em;background:linear-gradient(90deg,var(--text) 20%,var(--accent) 80%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.topbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:10px;height:calc(62px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 16px 0;margin:0 -16px 14px;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+.topbar-title{font-weight:700;font-size:1rem}
 .muted{color:var(--muted);margin:6px 0 0;font-size:.95rem;line-height:1.5}
 button,.btn{font:inherit;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:10px 14px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;text-decoration:none}
 .btn.primary,.card .cta{background:var(--accent);border-color:var(--accent);color:#0b0d10;font-weight:700;box-shadow:0 7px 24px color-mix(in srgb,var(--accent) 26%,transparent)}
@@ -49,19 +51,20 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
   .wrap{padding:calc(env(safe-area-inset-top,0px) + 14px) 12px 24px}
   #viewer{position:fixed;inset:0;margin:0;z-index:20;display:flex;flex-direction:column;background:var(--bg);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
   #viewer[hidden]{display:none}
-  .viewbar{margin:0;padding:4px 12px;min-height:52px;border-bottom:1px solid var(--line);background:var(--panel);flex:0 0 auto}
+  .viewbar{margin:0;padding:env(safe-area-inset-top,0px) 16px 0;height:calc(62px + env(safe-area-inset-top,0px));min-height:0;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);flex:0 0 auto;align-items:center}
   #frame{flex:1 1 auto;min-height:0;height:auto;border:0;border-radius:0}
 }
 </style>
 </head><body>
 <div class="wrap">
-  <header class="top">
-    <div>
-      <p class="eyebrow">AstralSurge OS</p>
-      <h1>Study</h1>
-      <p class="muted">Study games. Progress is saved in your app and included in backups.</p>
-    </div>
+  <div class="topbar">
+    <span class="topbar-title">Study</span>
     <a class="btn" href="index.html">Back to app</a>
+  </div>
+  <header class="top">
+    <p class="eyebrow">AstralSurge OS</p>
+    <h1 class="h1">Study</h1>
+    <p class="muted">Study games. Progress is saved in your app and included in backups.</p>
   </header>
   <section id="home" class="grid" aria-label="Study items"></section>
   <section id="viewer" hidden>
