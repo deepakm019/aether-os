@@ -3,121 +3,60 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Aether Study</title>
 <meta name="description" content="Three study games in one place, saved locally in your browser.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<style>:root{
-  --font:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
-  --body-font:var(--font);
-  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  --radius:18px;--max:1280px;--reading:740px;--post-lh:1.9;
-  --accent:#9d88ff;--accent-ink:#0b0d10;
-  --grid:color-mix(in srgb,var(--accent) 5%,transparent);
-  --grid-strong:color-mix(in srgb,var(--accent) 16%,transparent);
-  --shadow-sm:0 1px 2px rgba(0,0,0,.08);
-  --shadow-lg:0 18px 40px rgba(0,0,0,.22);
-  color-scheme:dark;
-}
-:root,:root[data-theme="dark"]{
-  --bg:#0c0e11;--surface:#15181d;--surface-2:#191d23;
-  --border:#262b33;--border-strong:#353b46;
-  --text:#f2f1ed;--muted:#989ea8;--link:#b7a9ff;
-}
-:root[data-theme="light"]{
-  --bg:#f5f6f8;--surface:#ffffff;--surface-2:#f7f8fa;
-  --border:#d9dde4;--border-strong:#c4cbd5;
-  --text:#171a1f;--muted:#66707d;--link:#5b44d6;
-  --shadow-lg:0 18px 40px rgba(16,24,21,.14);
-  color-scheme:light;
-}
-:root[data-theme="oled"]{
-  --bg:#000000;--surface:#0b0c0f;--surface-2:#111419;
-  --border:#262b33;--border-strong:#353b46;
-  --text:#f2f1ed;--muted:#989ea8;--link:#b7a9ff;
-}
-:root[data-theme="paper"]{
-  --bg:#f5f6f8;--surface:#ffffff;--surface-2:#f7f8fa;
-  --border:#d9dde4;--border-strong:#c4cbd5;
-  --text:#171a1f;--muted:#66707d;--link:#5b44d6;
-  --shadow-lg:0 18px 40px rgba(42,33,24,.14);
-  color-scheme:light;
-}
+<style>
+@font-face{font-family:"AS Inter";src:url("fonts/inter-latin-var.woff") format("woff");font-weight:100 900;font-display:swap}
+@font-face{font-family:"AS Atkinson";src:url("fonts/atkinson-hyperlegible-regular.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"AS Atkinson";src:url("fonts/atkinson-hyperlegible-bold.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"AS JetBrains Mono";src:url("fonts/jetbrains-mono-regular.woff") format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"AS JetBrains Mono";src:url("fonts/jetbrains-mono-bold.woff") format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"AS Lora";src:url("fonts/lora-latin-var.woff") format("woff");font-weight:400 700;font-display:swap}
+@font-face{font-family:"AS Nunito";src:url("fonts/nunito-latin-var.woff") format("woff");font-weight:200 1000;font-display:swap}
+:root{--bg:#0c0e11;--panel:#15181d;--panel2:#191d23;--line:#262b33;--text:#f2f1ed;--muted:#989ea8;--accent:#9d88ff;--r:18px;--shadow:0 8px 32px rgba(0,0,0,.12);--font:"AS Inter",Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"AS JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);-webkit-text-size-adjust:100%}
-body{overflow-x:hidden}
-img,svg,video,canvas,iframe,table{max-width:100%}
-svg{height:auto}
-pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
-table{display:block;overflow-x:auto}
-td,th{overflow-wrap:anywhere}
-@media (max-width:600px){.agx-tabs,.tabs,.agx-pager,.viewbar{flex-wrap:wrap;gap:6px}.agx-tabs button,.tabs button{min-height:40px}}
-body{padding:20px 18px 48px}
-@media (max-width:600px){body{padding:14px 12px 36px}}
-.top,.toolbar,.sidebar{position:static!important}
-.settings,.to-top,.reading-progress{display:none!important}
-body::before,body::after{content:none!important}
-select{font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--border-strong);border-radius:12px;padding:10px 12px;min-height:44px;max-width:100%;width:100%}
-select option{background:var(--surface);color:var(--text)}
-
-body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.wrap{max-width:var(--max);margin:0 auto;padding:24px 16px 40px}
-.notice{display:none;margin:16px 0;padding:12px 14px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);color:var(--muted);font-size:.92rem}
-.notice.show{display:block}
-.card .cta{min-height:44px;width:100%}
-.lasttag{font-family:var(--mono);font-size:.72rem;color:var(--accent);letter-spacing:.06em;text-transform:uppercase}
-header.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:24px}
-h1{font-size:2rem;font-weight:800;letter-spacing:-.03em;margin:0;background:linear-gradient(90deg,var(--text),var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent}
-.kicker{font-family:var(--mono);font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:0 0 6px}
-.muted{color:var(--muted);margin:6px 0 0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow-sm)}
-.card h2{font-size:1.15rem;margin:0;letter-spacing:-.01em}
-.card p{margin:0;color:var(--muted);font-size:.93rem;line-height:1.55}
-.stats{display:flex;gap:12px;font-family:var(--mono);font-size:.82rem;color:var(--muted);flex-wrap:wrap}
-.stats b{color:var(--text)}
-.bar{height:6px;background:var(--surface-2);border-radius:99px;overflow:hidden;border:1px solid var(--border)}
-.bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--link))}
-button,.btn{font:inherit;cursor:pointer;background:var(--accent);color:var(--accent-ink);border:0;border-radius:12px;padding:10px 16px;font-weight:700;align-self:flex-start}
-button.ghost{background:var(--surface-2);color:var(--text);border:1px solid var(--border-strong)}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;max-width:100%;overflow-x:hidden}
+body{min-height:100vh}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 32px}
+header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+h1{font-size:1.6rem;font-weight:800;letter-spacing:-.02em;margin:0;color:var(--text)}
+.muted{color:var(--muted);margin:6px 0 0;font-size:.95rem;line-height:1.5}
+button,.btn{font:inherit;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:10px 14px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;text-decoration:none}
+.btn.primary,.card .cta{background:var(--accent);border-color:var(--accent);color:#0b0d10;font-weight:700;box-shadow:0 7px 24px color-mix(in srgb,var(--accent) 26%,transparent)}
+.card .cta{width:100%;min-height:46px;font-size:1rem;margin-top:4px;border-radius:13px}
 button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#viewer{margin-top:24px}
+.grid{display:grid;grid-template-columns:1fr;gap:10px}
+@media (min-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:8px}
+.card h2{font-size:1.1rem;line-height:1.3;margin:0;font-weight:700}
+.card p{margin:0;color:var(--muted);font-size:.95rem;line-height:1.5}
+.lasttag{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.lasttag:empty{display:none}
+.stats{display:flex;gap:14px;font-family:var(--mono);font-size:.85rem;color:var(--muted);flex-wrap:wrap}
+.stats b{color:var(--text)}
+#viewer{margin-top:14px}
 #viewer[hidden],#home[hidden]{display:none}
-.viewbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap}
-iframe{width:100%;min-height:360px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);display:block;border-width:1px}
-html,body{max-width:100%;overflow-x:hidden}
-#viewer,#home{max-width:100%;min-width:0}
-iframe{max-width:100%;box-sizing:border-box}
-.grid{grid-template-columns:1fr}
-@media (min-width:640px){.grid{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}}
-@media (max-width:600px){.wrap{padding:16px 14px 28px}h1{font-size:1.6rem}.viewbar{padding:6px 0}.viewbar strong{font-size:.95rem}}
-
-/* Phone-first shell: compact list, full-screen game viewer with a native back bar. */
-.wrap{padding:16px 14px 28px}
-header.top{margin-bottom:16px}
-header.top h1{font-size:1.6rem}
-header.top .muted{font-size:.95rem}
-.grid{gap:10px}
-.card{padding:16px;border-radius:16px;gap:8px}
-.card h2{font-size:1.1rem;line-height:1.3}
-.card p{font-size:.95rem;line-height:1.5}
-.card .cta{min-height:48px;font-size:1rem;border-radius:14px;margin-top:4px}
-.bar{margin-top:2px}
-.viewbar button{min-height:44px;padding:10px 14px}
+.viewbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.viewbar strong{font-size:1rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);display:block;max-width:100%}
+.notice{display:none;margin:14px 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--muted);font-size:.92rem}
+.notice.show{display:block}
 @media (max-width:700px){
+  .wrap{padding:14px 12px 24px}
   #viewer{position:fixed;inset:0;margin:0;z-index:20;display:flex;flex-direction:column;background:var(--bg);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
   #viewer[hidden]{display:none}
-  .viewbar{margin:0;padding:8px 12px;border-bottom:1px solid var(--border);background:var(--surface);flex:0 0 auto}
-  .viewbar strong{font-size:1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .viewbar{margin:0;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel);flex:0 0 auto}
   #frame{flex:1 1 auto;min-height:0;height:auto;border:0;border-radius:0}
-  .wrap{padding:14px 12px 24px}
 }
 </style>
 </head><body>
 <div class="wrap">
   <header class="top">
     <div>
-      <p class="kicker">Aether Study</p>
-      <h1>Study games</h1>
-      <p class="muted">Four study games in one place. Progress saves locally in this browser.</p>
+      <p class="eyebrow">AstralSurge OS</p>
+      <h1>Study</h1>
+      <p class="muted">Study games. Progress is saved in your app and included in backups.</p>
     </div>
+    <a class="btn" href="index.html">Back to app</a>
   </header>
   <section id="home" class="grid" aria-label="Study items"></section>
   <section id="viewer" hidden>
@@ -201,24 +140,61 @@ header.top .muted{font-size:.95rem}
   /* The games call localStorage synchronously. Inside each game frame, reads come from this copy and
      writes are sent to the launcher, which stores them in the app database. */
   /* Same theme as the app: the app saves its appearance under this key. */
-  function themeAttr(){
-    var theme = "Dark";
-    try { theme = (JSON.parse(localStorage.getItem("astralsurge.appearance.v1") || "{}").theme) || "Dark"; } catch (e) {}
-    if (theme === "Paper") return "paper";
-    if (theme === "Night") return "oled";
-    if (theme === "Light" || theme === "Reading" || theme === "Glacier") return "light";
-    if (theme === "Auto") {
-      try { return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"; } catch (e) { return "dark"; }
-    }
-    return "dark";
+  /* The app's own themes: mode, background, panel, line, text, muted and accent (see index.html themePalette). */
+  var LOOK = {
+    Dark:{m:"dark",bg:"#0c0e11",panel:"#15181d",panel2:"#191d23",line:"#262b33",text:"#f2f1ed",muted:"#989ea8",accent:"#9d88ff"},
+    Light:{m:"light",bg:"#f5f6f8",panel:"#ffffff",panel2:"#f7f8fa",line:"#d9dde4",text:"#171a1f",muted:"#66707d",accent:"#5b44d6"},
+    Reading:{m:"light",bg:"#f4ecd8",panel:"#fbf6ea",panel2:"#f4ecd8",line:"#e0d3b6",text:"#3d3224",muted:"#6f5f49",accent:"#8a5a2b"},
+    Paper:{m:"paper",bg:"#f7f4ec",panel:"#fffdf7",panel2:"#f7f4ec",line:"#e3dccb",text:"#2a2118",muted:"#6f6250",accent:"#3b6e5c"},
+    Glacier:{m:"light",bg:"#eef6fb",panel:"#ffffff",panel2:"#f3f9fc",line:"#cfe3ee",text:"#14242e",muted:"#5a7585",accent:"#1f7aa8"},
+    Night:{m:"oled",bg:"#000000",panel:"#0b0b0d",panel2:"#111114",line:"#1f1f24",text:"#e9e9ec",muted:"#8d8d95",accent:"#8fb4ff"},
+    Contrast:{m:"dark",bg:"#000000",panel:"#0b0b0d",panel2:"#111114",line:"#1f1f24",text:"#e9e9ec",muted:"#8d8d95",accent:"#ffd60a"},
+    Ocean:{m:"dark",bg:"#0b1620",panel:"#10202c",panel2:"#14283a",line:"#1d3446",text:"#e6f1f8",muted:"#8aa6b8",accent:"#5fc9f8"},
+    Forest:{m:"dark",bg:"#0d140f",panel:"#14201a",panel2:"#1a281f",line:"#243a2c",text:"#e8f2ea",muted:"#8fa895",accent:"#8fdc9a"},
+    Sakura:{m:"dark",bg:"#1a1017",panel:"#24161f",panel2:"#2c1c27",line:"#3d2634",text:"#f5e9ef",muted:"#b596a6",accent:"#ff8fb8"},
+    Desert:{m:"dark",bg:"#1d1610",panel:"#27201a",panel2:"#30271f",line:"#42362a",text:"#f4ece2",muted:"#b0a08c",accent:"#f0a34e"},
+    Midnight:{m:"dark",bg:"#0a0a1f",panel:"#12122b",panel2:"#18183a",line:"#25255a",text:"#e8e8fa",muted:"#9c9cc2",accent:"#a99bff"}
+  };
+  var FONTS = {
+    system:'"AS Inter",Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif',
+    inter:'"AS Inter",Inter,ui-sans-serif,system-ui,sans-serif',
+    humanist:'"Trebuchet MS",Arial,sans-serif',
+    rounded:'ui-rounded,"SF Pro Rounded","Varela Round",system-ui,sans-serif',
+    geometric:'Futura,"Century Gothic","Avenir Next",Avenir,"Trebuchet MS",sans-serif',
+    editorial:'"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif',
+    serif:'Georgia,"Times New Roman",serif',
+    lora:'"AS Lora",Georgia,serif',
+    condensed:'"Arial Narrow",Arial,sans-serif',
+    mono:'"AS JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace',
+    jetbrains:'"AS JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace',
+    atkinson:'"AS Atkinson",Arial,sans-serif',
+    accessible:'Arial,Verdana,sans-serif',
+    nunito:'"AS Nunito",ui-rounded,system-ui,sans-serif'
+  };
+  function appSettings(){ try { return JSON.parse(localStorage.getItem("astralsurge.appearance.v1") || "{}") || {}; } catch (e) { return {}; } }
+  function lookFor(){
+    var s = appSettings(), name = s.theme || "Dark";
+    if (name === "Auto") { var light = false; try { light = window.matchMedia("(prefers-color-scheme: light)").matches; } catch (e) {} name = light ? "Light" : "Dark"; }
+    var b = LOOK[name] || LOOK.Dark;
+    return {
+      mode: b.m, bg: b.bg, panel: b.panel, panel2: b.panel2, line: b.line, text: b.text, muted: b.muted,
+      accent: /^#[0-9a-f]{6}$/i.test(s.accent || "") ? s.accent : b.accent,
+      font: FONTS[s.font] || FONTS.system
+    };
   }
-  function applyAppTheme(){ document.documentElement.setAttribute("data-theme", themeAttr()); }
+  function themeAttr(){ return lookFor().mode; }
+  function applyAppTheme(){
+    var L = lookFor(), r = document.documentElement;
+    r.setAttribute("data-theme", L.mode);
+    r.style.setProperty("--bg", L.bg); r.style.setProperty("--panel", L.panel); r.style.setProperty("--panel2", L.panel2);
+    r.style.setProperty("--line", L.line); r.style.setProperty("--text", L.text); r.style.setProperty("--muted", L.muted);
+    r.style.setProperty("--accent", L.accent); r.style.setProperty("--font", L.font);
+    r.style.colorScheme = (L.mode === "light" || L.mode === "paper") ? "light" : "dark";
+  }
   /* Applied inside every game frame: app accent colour and phone-sized controls. */
   function frameCss(){
-    var accent = "";
-    try { accent = (JSON.parse(localStorage.getItem("astralsurge.appearance.v1") || "{}").accent) || ""; } catch (e) {}
-    var css = "";
-    if (/^#[0-9a-f]{6}$/i.test(accent)) css += ":root{--accent:" + accent + ";--link:" + accent + "}";
+    var L = lookFor();
+    var css = ":root,:root[data-theme]{--bg:" + L.bg + " !important;--surface:" + L.panel + " !important;--surface-2:" + L.panel2 + " !important;--border:" + L.line + " !important;--border-strong:" + L.line + " !important;--text:" + L.text + " !important;--muted:" + L.muted + " !important;--accent:" + L.accent + " !important;--link:" + L.accent + " !important;--font:" + L.font + " !important;--body-font:" + L.font + " !important}";
     css += "@media (max-width:700px){" +
       "html,body{font-size:16px}" +
       "body{padding:12px!important;line-height:1.55}" +
