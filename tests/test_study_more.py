@@ -1,10 +1,10 @@
-"""The More page has a Study & research item. It opens study.html in an iframe, and a game opens inside it."""
+"""The More page has a Study & research item. Opening it replaces the app screen with the study page itself."""
 import datetime
 
 from playwright.sync_api import sync_playwright
 
 
-def test_study_item_opens_and_plays(app_server):
+def test_study_item_replaces_the_screen(app_server):
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
         page = browser.new_page(viewport={"width": 390, "height": 844})
@@ -21,13 +21,13 @@ def test_study_item_opens_and_plays(app_server):
             page.wait_for_timeout(300)
         page.evaluate("() => setNav('more')")
         page.wait_for_timeout(300)
-        assert page.get_by_role("button", name="Study & research Games and notes to learn from").count() == 1
         page.get_by_role("button", name="Study & research Games and notes to learn from").click()
-        page.wait_for_timeout(1500)
-        frame = page.frame_locator('iframe[title="Study and research"]')
-        assert "System Design Quest" in frame.locator("body").inner_text()
-        frame.locator("button, a").filter(has_text="Open").first.click()
+        page.wait_for_url("**/study.html", timeout=10000)
+        page.wait_for_timeout(500)
+        assert page.locator("#app").count() == 0, "the app shell should not wrap the study page"
+        assert "System Design Quest" in page.locator("body").inner_text()
+        page.get_by_role("button", name="Open").first.click()
         page.wait_for_timeout(800)
-        assert "All games" in frame.locator("body").inner_text()
+        assert "All games" in page.locator("body").inner_text(), "a game should open"
         assert not errors, errors
         browser.close()
