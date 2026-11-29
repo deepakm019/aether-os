@@ -20,20 +20,6 @@
 - Keep task-image previews local: use DOM APIs and textContent for user-controlled filenames, provide accessible preview/remove controls, and revoke any object URLs if introduced for temporary previews.
 - Do not add dependencies without a clear need. If adding a remote dependency, assess its version pinning, integrity, and data-access implications.
 
-## Mobile layout guidelines
-
-Apply these to every screen at phone width (320–430 px). Check them before merging UI changes.
-
-- **Touch targets:** buttons, chips, tabs, links and colour swatches are at least 44 × 44 px. Set `min-height`, not just padding.
-- **Navigation:** keep it visible. Use a top bar with a chevron back control on the left, a centred title and a 44 px target, or a bottom tab bar. Do not use sidebars or hidden hamburger menus on phones.
-- **Top bars:** clear the status bar with `env(safe-area-inset-top)`. Keep titles to one line with ellipsis.
-- **Buttons:** one accent-filled primary action per group. Secondary actions use the panel colour with a line border. Link-styled buttons must centre their text like `<button>` (`a.btn` needs `display:inline-flex`).
-- **Spacing:** 12–16 px side gutters at 390 px wide, 10–14 px between cards, and no horizontal page scroll. Wide content (tables, category strips) scrolls inside its own container.
-- **Icons:** line icons in SVG with `currentColor`, in the accent colour. No emoji in UI text or greetings.
-- **Text:** body text at least 15–16 px. Tables keep their columns and scroll sideways rather than wrapping one letter per line.
-- **Themes:** use the app's theme tokens (`--bg`, `--panel`, `--line`, `--text`, `--muted`, `--accent`). Do not hard-code colours that only suit one theme.
-- **Verify:** measure at 390 × 844 and 320 px. Confirm icon and text centres line up, nothing passes the right edge, and no target is under 44 px.
-
 ## Validation
 
 - Check modified files for editor diagnostics and JavaScript/JSON syntax errors using available tools.
