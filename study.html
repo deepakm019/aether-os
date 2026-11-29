@@ -179,8 +179,21 @@ iframe{max-width:100%;box-sizing:border-box}
   }
   /* The games call localStorage synchronously. Inside each game frame, reads come from this copy and
      writes are sent to the launcher, which stores them in the app database. */
+  /* Same theme as the app: the app saves its appearance under this key. */
+  function themeAttr(){
+    var theme = "Dark";
+    try { theme = (JSON.parse(localStorage.getItem("astralsurge.appearance.v1") || "{}").theme) || "Dark"; } catch (e) {}
+    if (theme === "Paper") return "paper";
+    if (theme === "Night") return "oled";
+    if (theme === "Light" || theme === "Reading" || theme === "Glacier") return "light";
+    if (theme === "Auto") {
+      try { return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"; } catch (e) { return "dark"; }
+    }
+    return "dark";
+  }
+  function applyAppTheme(){ document.documentElement.setAttribute("data-theme", themeAttr()); }
   function withStore(doc){
-    var shim = '<script>(function(){var seed=' + JSON.stringify(seed).replace(/</g, "\\u003c") +
+    var shim = '<script>(function(){document.documentElement.setAttribute("data-theme","' + themeAttr() + '");var seed='  + JSON.stringify(seed).replace(/</g, "\\u003c") +
       ';var P=Storage.prototype;' +
       'P.getItem=function(k){return Object.prototype.hasOwnProperty.call(seed,k)?seed[k]:null};' +
       'P.setItem=function(k,v){seed[k]=String(v);try{parent.postMessage({aetherStudy:1,key:String(k),value:String(v)},parent.location.origin)}catch(e){}};' +
@@ -263,6 +276,7 @@ iframe{max-width:100%;box-sizing:border-box}
     vtitle.textContent = GAMES[id].title;
     if (frame._ro) { frame._ro.disconnect(); frame._ro = null; }
     frame.onload = fitFrame;
+    applyAppTheme();
     frame.srcdoc = withStore(GAMES[id].doc);
     document.title = GAMES[id].title + " | Aether Study";
     rememberOpened(id);
@@ -291,6 +305,7 @@ iframe{max-width:100%;box-sizing:border-box}
     if (id && GAMES[id]) show(id); else showHome();
   });
   var start = location.hash.replace("#", "");
+  applyAppTheme();
   boot().then(function(){
     renderHome();
     if (start && GAMES[start]) show(start);

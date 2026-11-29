@@ -6108,6 +6108,17 @@ function restorePreview(){
  const when=m.exportedAt?String(m.exportedAt).slice(0,10):'unknown date';
  openDrawer(`<div class="eyebrow">Restore preview</div><h2>${esc(pendingRestore.name)}</h2><p class="muted-line">Validated · exported ${esc(when)}${m.imagesExcluded?` · ${Number(m.excludedImageCount)||0} images were excluded from this file`:''}. Nothing has changed yet. You can undo a restore for 24 hours.</p><div class="grid" style="margin-top:12px">${counts||'<div class="quiet">No list data in this file; settings and vault options only.</div>'}</div><div class="danger-note" style="margin-top:14px">Replacing applies this backup to the current workspace. Timers in the backup are restored paused, never running.</div><div class="actions"><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn primary" onclick="applyRestore()">Replace workspace</button></div>`)
 }
+/* Study progress lives in the app database under study:<key>. Backups carry it as workspace.study. */
+async function studyDump(){
+ const out={};
+ try{const db=await openAppDB();await new Promise((res,rej)=>{const tx=db.transaction(IDB_KV,'readonly');const req=tx.objectStore(IDB_KV).openCursor();req.onsuccess=()=>{const c=req.result;if(c){if(typeof c.key==='string'&&c.key.startsWith('study:'))out[c.key.slice(6)]=c.value;c.continue()}};tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}catch(e){}
+ return out;
+}
+async function studyReplace(obj){
+ const db=await openAppDB();
+ await new Promise((res,rej)=>{const tx=db.transaction(IDB_KV,'readwrite');const req=tx.objectStore(IDB_KV).openCursor();req.onsuccess=()=>{const c=req.result;if(c){if(typeof c.key==='string'&&c.key.startsWith('study:'))c.delete();c.continue()}};tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});
+ await new Promise((res,rej)=>{const tx=db.transaction(IDB_KV,'readwrite');const st=tx.objectStore(IDB_KV);for(const k of Object.keys(obj)){if(typeof obj[k]==='string'&&/^[a-z0-9_-]{1,80}$/i.test(k))st.put(obj[k],'study:'+k)}tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});
+}
 async function applyRestore(){
  if(!pendingRestore||pendingRestore.encrypted||!pendingRestore.workspace){toast('Nothing to restore');return}
  if(window.__asosReadOnly){toast('Editing is paused; restore blocked to protect existing data');return}
@@ -6119,7 +6130,9 @@ async function applyRestore(){
  const next=normalizeWorkspace(pendingRestore.workspace,{fromImport:true});
  next.vault=Object.assign({},next.vault,{locked:false,encryptionEnabled:wasEncrypted,recoveryAvailable:true,lastBackup:prev.lastBackup||null,lastCheckpoint:prev.lastCheckpoint||null});
  if(wasEncrypted)next.vault.encryptionMeta=keep;else delete next.vault.encryptionMeta;
+ const studyBackup=pendingRestore.workspace.study;
  state=next;evSeen=state.events.length;pendingRestore=null;closeDrawer();persist();render();
+ if(studyBackup&&typeof studyBackup==='object'&&!Array.isArray(studyBackup)){try{await studyReplace(studyBackup)}catch(e){toast('Study progress could not be restored')}}
  toast(wasEncrypted?'Workspace restored and re-encrypted':'Workspace restored');
 }
 function viewRules(){return `<div class="page"><div class="eyebrow">Agent activity</div><div class="h1">Useful when it speaks.</div><div class="lead">Deterministic rules observe real state, derive facts, rank candidate actions, explain evidence, ask for approval, then route through existing domain capabilities.</div><section class="section grid grid-2"><div class="panel"><div class="panel-header"><h2>Suggestions</h2><small>attention budget</small></div><div class="row"><div><div class="row-title">Today</div><div class="row-meta">Maximum 1 dominant recommendation + 2–4 supporting signals.</div></div><span class="chip good">quiet</span></div><div class="row"><div><div class="row-title">Current focus</div><div class="row-meta">Suppress irrelevant suggestions while focus is active.</div></div><span class="chip accent">contextual</span></div></div><div class="panel"><div class="panel-header"><h2>Rule inspector</h2><small>why this?</small></div>${RULES.map(r=>`<div class="rule-card"><div class="rule-id">${r.id}</div><div class="rule-name">${esc(r.name)}</div><div class="rule-why">${esc(r.result)}</div><div class="actions"><button class="btn mini" onclick="inspect('rule',${jarg(r.id)})">Inspect rule</button></div></div>`).join('')}</div></section><section class="section panel"><div class="panel-header"><h2>Closed loop</h2><small>no fake intelligence</small></div><div style="padding:18px"><div class="chips"><span class="chip">Raw state</span><span class="chip">→ Derived facts</span><span class="chip">→ Rules</span><span class="chip">→ Candidate</span><span class="chip">→ Policy</span><span class="chip">→ User approval</span><span class="chip">→ Domain engine</span><span class="chip">→ Result event</span></div></div></section></div>`}
@@ -6507,12 +6520,12 @@ async function exportRecoveryNoImages(){
  }catch(e){toast('Could not create recovery export')}
 }
 function encryptedBackup(){if(state.vault.encryptionEnabled&&__encryptedEnvelope){state.vault.lastBackup=today;persist();downloadText(`astralsurge-encrypted-backup-${backupStamp()}.asbackup`,JSON.stringify(__encryptedEnvelope));toast('Encrypted backup exported');render();return true}return false}
-function backupWorkspace(){
+async function backupWorkspace(){
  if(window.__asosReadOnly){toast('Export blocked: saved data could not be read');return}
  if(state.vault?.encryptionEnabled){if(encryptedBackup())return;toast('Encrypted backup could not be prepared');return}
  if(!confirm('Create a readable JSON backup? Anyone who gets the downloaded file can read your workspace data.'))return;
  state.vault.lastBackup=today;state.vault.changes=0;state.events.push({type:'BACKUP_EXPORTED',at:Date.now()});window.__noChangeCount=true;try{persist()}finally{window.__noChangeCount=false}
- const payload={format:BACKUP_FORMAT,schema:WORKSPACE_SCHEMA,exportedAt:new Date().toISOString(),workspace:exportableWorkspace(state)};
+ const payload={format:BACKUP_FORMAT,schema:WORKSPACE_SCHEMA,exportedAt:new Date().toISOString(),workspace:{...exportableWorkspace(state),study:await studyDump()}};
  downloadText(`astralsurge-backup-${backupStamp()}.json`,JSON.stringify(payload,null,2));render();toast('Readable backup created')
 }
 function recoveryImport(){const i=document.createElement('input');i.type='file';i.accept='.txt,.key,.recovery';i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const raw=String(r.result).match(/[A-Za-z0-9_-]{30,}/)?.[0];if(!raw){toast('No recovery key found');return}closeModal();openModal(()=>`<div class="modal-inner"><div class="eyebrow">Recovery</div><h2 id="modal-title">Use recovery key</h2><div class="field" style="margin-top:14px"><label>Recovery key</label><input id="recovery-input" value="${esc(raw)}"></div><div class="form-actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="unlockVault('recovery')">Unlock vault</button></div></div>`)};r.readAsText(f)};i.click()}
