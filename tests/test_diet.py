@@ -30,7 +30,11 @@ def test_diet_is_reachable_from_more_and_searchable(app_server):
         _open_diet(page, app_server)
 
         all_count = page.locator("#diet-results .diet-card").count()
-        assert all_count >= 40, all_count
+        assert all_count == 24, all_count  # first page only
+        assert "of 83 foods" in page.locator("#diet-results .diet-count").text_content()
+        page.get_by_role("button", name="Show 24 more (59 left)").click()
+        page.wait_for_timeout(120)
+        assert page.locator("#diet-results .diet-card").count() == 48
 
         page.fill("#diet-q", "clove")
         page.wait_for_timeout(150)

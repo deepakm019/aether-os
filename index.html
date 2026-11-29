@@ -1107,6 +1107,7 @@ html[data-wall="1"] .diet-card{background:var(--panel);backdrop-filter:none;-web
 .diet-list li::marker{color:var(--muted2)}
 .diet-similar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line);padding-top:12px}
 .diet-similar .quiet{margin-right:4px;font-size:12px}
+.diet-more{display:flex;justify-content:center;margin:16px 0 8px}
 </style>
 <style id="plan-view">
 .plan-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:0}
@@ -4697,11 +4698,19 @@ function card(i) {
     (sim.length ? `<footer class="diet-similar"><span class="quiet">Similar</span>${sim.map(s => `<span class="chip">${esc(s.name)}</span>`).join('')}</footer>` : '') +
     `</article>`;
 }
+const PAGE_SIZE = 24;
+let shown = PAGE_SIZE;
 function resultsHtml() {
   const r = matches();
-  return r.length
-    ? `<div class="diet-count quiet">${r.length} of ${ITEMS.length} foods</div><div class="diet-cards">${r.map(card).join('')}</div>`
-    : '<div class="panel pad">No foods match. Try a shorter word, such as "fiber", "jeera" or "stamina".</div>';
+  if (!r.length) return '<div class="panel pad">No foods match. Try a shorter word, such as "fiber", "jeera" or "stamina".</div>';
+  const rest = r.length - shown;
+  return `<div class="diet-count quiet">${Math.min(shown, r.length)} of ${r.length} foods</div><div class="diet-cards">${r.slice(0, shown).map(card).join('')}</div>` +
+    (rest > 0 ? `<div class="diet-more"><button class="btn" onclick="DietModule.more()">Show ${Math.min(PAGE_SIZE, rest)} more (${rest} left)</button></div>` : '');
+}
+function more() {
+  shown += PAGE_SIZE;
+  const el = document.getElementById('diet-results');
+  if (el) el.innerHTML = resultsHtml();
 }
 const FILTERS = ['All', ...CATEGORIES];
 function view() {
@@ -4717,14 +4726,16 @@ function view() {
 }
 function search(q) {
   state.q = String(q).slice(0, 60);
+  shown = PAGE_SIZE;
   const el = document.getElementById('diet-results');
   if (el) el.innerHTML = resultsHtml();
 }
 function setCat(idx) {
   state.cat = FILTERS[idx] || 'All';
+  shown = PAGE_SIZE;
   if (typeof window.render === 'function') window.render();
 }
-window.DietModule = {view, search, setCat};
+window.DietModule = {view, search, setCat, more};
 })();
 </script>
 <script>
