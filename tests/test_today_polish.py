@@ -40,14 +40,22 @@ def run():
         page.evaluate("() => setNav('today')")
         page.wait_for_timeout(300)
 
-        # Greeting emoji matches the hour and is no longer the waving hand.
+        # Greeting is plain text with the saved name, and uses a line icon instead of an emoji.
         h1 = page.locator(".page .h1").first.inner_text()
-        check("greeting has no waving-hand emoji", "👋" not in h1, h1)
-        expected = page.evaluate("""() => { const h=new Date().getHours();
-            return h<5?'🌙':h<12?'🌅':h<17?'☀️':h<22?'🌇':'🌙' }""")
-        emoji = page.locator(".page .greet-emoji").first.inner_text().strip()
-        check("greeting emoji matches time of day", emoji == expected, f"{emoji!r} vs {expected!r}")
-        check("greeting emoji sits outside the gradient heading", expected not in h1, h1)
+        check("greeting has no emoji", all(ord(c) < 0x2100 for c in h1), h1)
+        check("greeting has no old emoji element", page.locator(".page .greet-emoji").count() == 0)
+        check("greeting shows a line icon", page.locator(".page .greet-icon svg").count() == 1)
+        page.evaluate("() => setSetting('displayName', '  John  ')")
+        page.evaluate("() => setNav('today')")
+        page.wait_for_timeout(300)
+        h1 = page.locator(".page .h1").first.inner_text()
+        check("greeting uses the saved name", h1.endswith(", John!"), h1)
+        page.evaluate("() => setSetting('displayName', '<b>x</b>')")
+        page.evaluate("() => setNav('today')")
+        page.wait_for_timeout(300)
+        h1 = page.locator(".page .h1").first.inner_text()
+        check("name strips angle brackets", "<" not in h1 and "bx/b" in h1, h1)
+        page.evaluate("() => setSetting('displayName', '')")
 
         # Quick capture on phone: input and button stack full width at the same height.
         cap = page.evaluate("""() => { const i=document.querySelector('.quick-capture input').getBoundingClientRect();
