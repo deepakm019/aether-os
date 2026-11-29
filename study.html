@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en" data-theme="dark"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Aether Study</title>
 <meta name="description" content="Three study games in one place, saved locally in your browser.">
@@ -225,13 +226,16 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
       'P.setItem=function(k,v){seed[k]=String(v);try{parent.postMessage({aetherStudy:1,key:String(k),value:String(v)},parent.location.origin)}catch(e){}};' +
       'P.removeItem=function(k){delete seed[k];try{parent.postMessage({aetherStudy:1,key:String(k),value:null},parent.location.origin)}catch(e){}};' +
       '})();</' + 'script>';
+    doc = doc.replace(/<link[^>]*fonts\.(googleapis|gstatic)\.com[^>]*>/gi, '');
     doc = doc.replace('<head>', '<head>' + shim);
     return doc.replace('</head>', '<style>' + frameCss() + '</style></head>');
   }
   window.addEventListener("message", function(e){
     if (e.origin !== location.origin || !e.data || !e.data.aetherStudy || !frame || e.source !== frame.contentWindow) return;
-    var k = STUDY_PREFIX + String(e.data.key);
+    if (typeof e.data.key !== "string" || !/^[A-Za-z0-9_.:-]{1,80}$/.test(e.data.key)) return;
     var v = e.data.value;
+    if (v !== null && (typeof v !== "string" || v.length > 262144)) return;
+    var k = STUDY_PREFIX + e.data.key;
     if (v === null) { seed[e.data.key] = undefined; delete seed[e.data.key]; }
     else seed[e.data.key] = v;
     kvWrite(function(st){ if (v === null) st.delete(k); else st.put(v, k); }).catch(function(){
