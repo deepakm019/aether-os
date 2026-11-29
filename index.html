@@ -156,7 +156,7 @@ details>summary::-webkit-details-marker{display:none}
 @media (max-width:620px){.mini-form{grid-template-columns:1fr 1fr}}
 .h1{background-image:linear-gradient(90deg,#fff 20%,var(--accent) 70%,var(--accent2))}
 .focus-panel{background:radial-gradient(circle at top right,color-mix(in srgb,var(--accent) 20%,transparent),transparent 45%),radial-gradient(circle at bottom left,color-mix(in srgb,var(--accent2) 10%,transparent),transparent 40%),#15171c}
-html[data-wall="1"] .panel{background:rgba(21,24,29,.45);backdrop-filter:blur(10px)}html[data-wall="1"] .sidebar{background:rgba(14,16,20,.4);backdrop-filter:blur(10px)}
+html[data-wall="1"] .panel{background:rgba(21,24,29,.32);backdrop-filter:blur(10px)}html[data-wall="1"] .sidebar{background:rgba(14,16,20,.4);backdrop-filter:blur(10px)}
 .heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,11px);grid-auto-columns:11px;gap:3px;width:max-content}.heat i{display:block;border-radius:3px;background:#1a1d23}.row .heat{grid-template-rows:repeat(7,8px);grid-auto-columns:8px;gap:2px}.heat-wrap{overflow-x:auto;max-width:100%;padding-bottom:6px}
 .thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.thumb{width:54px;height:54px;object-fit:cover;border-radius:9px;border:1px solid var(--line);cursor:zoom-in;transition:transform .15s}.thumb:hover{transform:scale(1.1)}
 #imgprev{position:fixed;right:20px;bottom:20px;z-index:120;display:none;max-width:min(520px,90vw);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);background:#000}#imgprev img{display:block;max-width:100%;max-height:70vh}
@@ -2014,11 +2014,9 @@ html[data-theme="light"] .row-title{color:#0f1216;font-weight:700}
     door: '<rect x="10" y="24" width="40" height="84" rx="3" fill="none" stroke="var(--accent2)" stroke-width="4"/><path d="M14 28h32v76H14z" fill="var(--accent2)" opacity=".5"/><circle cx="42" cy="68" r="3" fill="var(--panel)"/>',
     wobble: '<path d="M6 80q24-10 48 0" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round"/><ellipse cx="30" cy="92" rx="26" ry="6" fill="var(--accent)"/><rect x="24" y="92" width="12" height="16" fill="var(--accent2)"/>'
   };
-  function art(prop, label) {
-    return '<svg class="dog-art" viewBox="0 0 160 120" role="img" aria-label="' + esc(label) + '">' +
-      '<rect x="0" y="0" width="160" height="120" rx="18" fill="var(--panel)" stroke="var(--line)"/>' +
-      '<g transform="translate(46,0)">' + (ART_PROPS[prop] || ART_PROPS.treat) + '</g></svg>';
-  }
+  // The cartoon dog artwork has been removed from the training cards.
+  function art(prop, label) { return ''; }
+
   function barChart(labels, values) {
     var W = 640, H = 240, p = { l: 40, r: 12, t: 16, b: 40 };
     var max = Math.max.apply(null, [1].concat(values));

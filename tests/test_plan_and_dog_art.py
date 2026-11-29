@@ -1,5 +1,5 @@
 """Plan shows an hour timeline with free gaps, adds real time blocks (refusing clashes) and removes them.
-Dog training cards show the exercise prop on a plain tile, with no cartoon dog body. No sideways scroll at 390 px."""
+Dog training cards have no artwork. No sideways scroll at 390 px."""
 import datetime
 
 from playwright.sync_api import sync_playwright
@@ -68,8 +68,7 @@ def test_dog_cards_have_no_cartoon_dog(app_server):
         page.evaluate("() => setNav('dog')")
         page.wait_for_timeout(300)
         arts = page.evaluate("() => [...document.querySelectorAll('.dog-art')].map(s => s.innerHTML)")
-        assert arts, "no training artwork rendered"
-        assert not any('#c9a27a' in html for html in arts), "cartoon dog body still drawn"
+        assert not arts, "dog artwork should be removed from the training cards"
         assert _overflow(page) <= 0, f"sideways scroll on dog: {_overflow(page)}"
         assert not errors, errors
         browser.close()
