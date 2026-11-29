@@ -28,6 +28,6 @@ def test_study_item_replaces_the_screen(app_server):
         assert "System Design Quest" in page.locator("body").inner_text()
         page.get_by_role("button", name="Open").first.click()
         page.wait_for_timeout(800)
-        assert "All games" in page.locator("body").inner_text(), "a game should open"
+        assert "Games" in page.locator("#back").inner_text(), "a game should open"
         assert not errors, errors
         browser.close()

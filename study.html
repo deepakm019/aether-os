@@ -35,7 +35,10 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 .stats b{color:var(--text)}
 #viewer{margin-top:14px}
 #viewer[hidden],#home[hidden]{display:none}
-.viewbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.viewbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);align-items:center;gap:8px;margin-bottom:10px;min-height:44px}
+.viewbar #back{justify-self:start;display:inline-flex;align-items:center;gap:2px;min-height:44px;padding:8px 6px 8px 0;background:transparent;border:0;color:var(--accent);font-weight:600;font-size:1rem}
+.viewbar strong{text-align:center}
+.viewbar-spacer{display:block}
 .viewbar strong{font-size:1rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .viewbar button{white-space:nowrap;flex:0 0 auto}
 iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);display:block;max-width:100%}
@@ -45,7 +48,7 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
   .wrap{padding:calc(env(safe-area-inset-top,0px) + 14px) 12px 24px}
   #viewer{position:fixed;inset:0;margin:0;z-index:20;display:flex;flex-direction:column;background:var(--bg);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
   #viewer[hidden]{display:none}
-  .viewbar{margin:0;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel);flex:0 0 auto}
+  .viewbar{margin:0;padding:4px 12px;min-height:52px;border-bottom:1px solid var(--line);background:var(--panel);flex:0 0 auto}
   #frame{flex:1 1 auto;min-height:0;height:auto;border:0;border-radius:0}
 }
 </style>
@@ -62,8 +65,9 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
   <section id="home" class="grid" aria-label="Study items"></section>
   <section id="viewer" hidden>
     <div class="viewbar">
-      <button class="ghost" id="back" type="button">&larr; All games</button>
+      <button id="back" type="button" aria-label="All games"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6"/></svg><span>Games</span></button>
       <strong id="vtitle"></strong>
+      <span class="viewbar-spacer" aria-hidden="true"></span>
     </div>
     <iframe id="frame" title="Study game"></iframe>
   </section>
