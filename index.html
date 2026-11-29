@@ -48,6 +48,8 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
 #modal.search-sheet{left:0;right:0;top:auto;bottom:0;transform:none;width:100%;max-width:none;border-radius:18px 18px 0 0;max-height:min(86vh,760px);padding-bottom:env(safe-area-inset-bottom)}
 #modal.search-sheet.open{transform:none}
 @media(max-width:620px){.search-sheet-inner{padding:16px}.search-shortcut{min-height:42px}}
+/* Phone touch targets: at least 44px for chips, tabs and colour swatches. */
+@media(max-width:620px){.chip,.tab{min-height:44px;display:inline-flex;align-items:center}.chips>.chip{min-height:44px!important;display:inline-flex;align-items:center}button[aria-label^="Accent #"]{min-width:44px;min-height:44px}}
 /* security + senior-level interaction polish */
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#0b0d10;box-shadow:0 7px 24px var(--accent-glow)}
 .btn.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#fff);border-color:color-mix(in srgb,var(--accent) 88%,#fff);box-shadow:0 10px 30px var(--accent-glow)}
