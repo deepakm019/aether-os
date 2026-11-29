@@ -204,7 +204,9 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
       ".tabs>*,.tabs2>*,.agx-tabs>*,.filters>*{flex:0 0 auto;white-space:nowrap}" +
       ".qcard,.card,.panel{padding:14px!important}" +
       "header.top>div:first-child>.label,header.top>div:first-child>h1,header.quest-hud>.quest-hud-copy>.kicker,header.quest-hud>.quest-hud-copy>h1{display:none!important}" +
-      "header.quest-hud{min-height:0!important;margin-bottom:0!important;padding-bottom:0!important}" +
+      "header.quest-hud{min-height:0!important;margin-bottom:0!important;padding-bottom:0!important;flex-direction:column!important;gap:12px!important}" +
+      "header.quest-hud>.quest-hud-copy{flex:none!important;min-height:0!important;height:auto!important;margin:0!important}" +
+      "header.top,header.quest-hud{box-shadow:none!important;background:transparent!important;border-color:transparent!important}" +
       "}";
     return css;
   }
