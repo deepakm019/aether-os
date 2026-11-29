@@ -88,6 +88,27 @@ iframe{max-width:100%;box-sizing:border-box}
 .grid{grid-template-columns:1fr}
 @media (min-width:640px){.grid{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}}
 @media (max-width:600px){.wrap{padding:16px 14px 28px}h1{font-size:1.6rem}.viewbar{padding:6px 0}.viewbar strong{font-size:.95rem}}
+
+/* Phone-first shell: compact list, full-screen game viewer with a native back bar. */
+.wrap{padding:16px 14px 28px}
+header.top{margin-bottom:16px}
+header.top h1{font-size:1.6rem}
+header.top .muted{font-size:.95rem}
+.grid{gap:10px}
+.card{padding:16px;border-radius:16px;gap:8px}
+.card h2{font-size:1.1rem;line-height:1.3}
+.card p{font-size:.95rem;line-height:1.5}
+.card .cta{min-height:48px;font-size:1rem;border-radius:14px;margin-top:4px}
+.bar{margin-top:2px}
+.viewbar button{min-height:44px;padding:10px 14px}
+@media (max-width:700px){
+  #viewer{position:fixed;inset:0;margin:0;z-index:20;display:flex;flex-direction:column;background:var(--bg);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  #viewer[hidden]{display:none}
+  .viewbar{margin:0;padding:8px 12px;border-bottom:1px solid var(--border);background:var(--surface);flex:0 0 auto}
+  .viewbar strong{font-size:1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  #frame{flex:1 1 auto;min-height:0;height:auto;border:0;border-radius:0}
+  .wrap{padding:14px 12px 24px}
+}
 </style>
 </head><body>
 <div class="wrap">
@@ -192,6 +213,23 @@ iframe{max-width:100%;box-sizing:border-box}
     return "dark";
   }
   function applyAppTheme(){ document.documentElement.setAttribute("data-theme", themeAttr()); }
+  /* Applied inside every game frame: app accent colour and phone-sized controls. */
+  function frameCss(){
+    var accent = "";
+    try { accent = (JSON.parse(localStorage.getItem("astralsurge.appearance.v1") || "{}").accent) || ""; } catch (e) {}
+    var css = "";
+    if (/^#[0-9a-f]{6}$/i.test(accent)) css += ":root{--accent:" + accent + ";--link:" + accent + "}";
+    css += "@media (max-width:700px){" +
+      "html,body{font-size:16px}" +
+      "body{padding:12px!important;line-height:1.55}" +
+      "button,[role=button],.etab,.tab{min-height:44px}" +
+      ".tabs,.tabs2,.agx-tabs,.filters{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch;scrollbar-width:none}" +
+      ".tabs::-webkit-scrollbar,.tabs2::-webkit-scrollbar,.agx-tabs::-webkit-scrollbar,.filters::-webkit-scrollbar{display:none}" +
+      ".tabs>*,.tabs2>*,.agx-tabs>*,.filters>*{flex:0 0 auto;white-space:nowrap}" +
+      ".qcard,.card,.panel{padding:14px!important}" +
+      "}";
+    return css;
+  }
   function withStore(doc){
     var shim = '<script>(function(){document.documentElement.setAttribute("data-theme","' + themeAttr() + '");var seed='  + JSON.stringify(seed).replace(/</g, "\\u003c") +
       ';var P=Storage.prototype;' +
@@ -199,7 +237,8 @@ iframe{max-width:100%;box-sizing:border-box}
       'P.setItem=function(k,v){seed[k]=String(v);try{parent.postMessage({aetherStudy:1,key:String(k),value:String(v)},parent.location.origin)}catch(e){}};' +
       'P.removeItem=function(k){delete seed[k];try{parent.postMessage({aetherStudy:1,key:String(k),value:null},parent.location.origin)}catch(e){}};' +
       '})();</' + 'script>';
-    return doc.replace('<head>', '<head>' + shim);
+    doc = doc.replace('<head>', '<head>' + shim);
+    return doc.replace('</head>', '<style>' + frameCss() + '</style></head>');
   }
   window.addEventListener("message", function(e){
     if (e.origin !== location.origin || !e.data || !e.data.aetherStudy || !frame || e.source !== frame.contentWindow) return;
