@@ -235,3 +235,43 @@ def test_shuffle_reorders_slipped_blocks(app_server):
             assert _block_time(page, title) >= "19:30", f"{title} not moved after now"
         assert not errors, errors
         browser.close()
+
+
+def _add_todo_for_today(page, title):
+    page.click('button[aria-label="Add to plan"]')
+    page.click('.plan-menu-item:has-text("Calendar event")')
+    page.fill('input[name="title"][placeholder*="Dentist"]', title)
+    page.click('button:has-text("Add event")')
+    page.wait_for_timeout(300)
+
+
+def test_red_now_line_sits_at_the_current_time(app_server):
+    # Fixture clock is 19:30: the line sits halfway through the 19:00 row.
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        page, errors = _open(browser, app_server)
+        page.evaluate("() => setNav('plan')")
+        page.wait_for_selector(".plan-grid")
+        assert page.locator(".plan-now").count() == 1, "no red now line"
+        row = page.locator('.plan-hour[data-hour="19"] .plan-now')
+        assert row.count() == 1, "now line is not in the 19:00 row"
+        assert "top:50.00%" in row.get_attribute("style")
+        assert not errors, errors
+        browser.close()
+
+
+def test_auto_plan_fits_due_tasks_after_now(app_server):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        page, errors = _open(browser, app_server)
+        page.evaluate("() => setNav('plan')")
+        page.wait_for_selector(".plan-grid")
+        _add_todo_for_today(page, "Email reply")
+        _add_todo_for_today(page, "Pay bill")
+        page.click('.plan-page button:has-text("Auto plan")')
+        page.wait_for_timeout(500)
+        for title in ("Email reply", "Pay bill"):
+            t = _block_time(page, title)
+            assert "19:30" <= t <= "22:00", f"{title} not placed in the remaining day: {t}"
+        assert not errors, errors
+        browser.close()
