@@ -58,12 +58,12 @@ def run():
               all(page.locator(f"#ck-card button[onclick*=\"logCheckin('{k}')\"], #ck-card button[onclick*='openWorkoutCheckin']").count() >= 1
                   for k in ["meal", "snack", "water"]) and page.locator("#ck-card button[onclick*='openWorkoutCheckin']").count() == 1)
 
-        # 2. Logging a meal starts the meal timer, about 3 hours out.
+        # 2. Logging a meal starts the meal timer, about 3 hours out (3h 00m 00s at the moment it is logged).
         page.click("#ck-card button[onclick*=\"logCheckin('meal')\"]")
         page.wait_for_timeout(300)
         check("Logging a meal bumps the today count", "1 today" in card_text(page))
         timer = row_timer(page, "Next meal")
-        check("Next meal timer shows about 3 hours", (timer or "").startswith("in 2h"), f"timer={timer}")
+        check("Next meal timer shows about 3 hours", (timer or "").startswith(("in 3h", "in 2h 59")), f"timer={timer}")
 
         # 3. Timer ticks every second without a full re-render.
         t1 = row_timer(page, "Next meal")

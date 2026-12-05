@@ -100,10 +100,9 @@ test('esc escapes markup so stored text cannot inject HTML', () => {
   assert.equal(D.esc(null), '');
 });
 
-test('art escapes its label', () => {
-  const svg = D.art('treat', '"><script>x</script>');
-  assert.ok(!svg.includes('<script>'));
-  assert.ok(svg.includes('&quot;&gt;&lt;script&gt;'));
+test('dog cards draw no artwork, so a label never reaches the page as markup', () => {
+  // Dog artwork was removed on request; art() is intentionally empty.
+  assert.equal(D.art('treat', '"><script>x</script>'), '');
 });
 
 /* ---------- XP and skills ---------- */
