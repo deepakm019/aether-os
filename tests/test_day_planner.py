@@ -275,3 +275,37 @@ def test_auto_plan_fits_due_tasks_after_now(app_server):
             assert "19:30" <= t <= "22:00", f"{title} not placed in the remaining day: {t}"
         assert not errors, errors
         browser.close()
+
+
+def test_subtasks_can_become_todo_tasks(app_server):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        page, errors = _open(browser, app_server)
+        _add_block(page, "Errands block", "16:00")
+        page.click('.plan-block:has-text("Errands block") .plan-body')
+        page.wait_for_selector(".plan-editor")
+        page.fill("#plan-sub-new", "Buy milk")
+        page.press("#plan-sub-new", "Enter")
+        page.fill("#plan-sub-new", "Book room")
+        page.press("#plan-sub-new", "Enter")
+        page.wait_for_timeout(150)
+
+        # One subtask: its own To Do button
+        page.click('.plan-sub:has(.plan-sub-text[value="Buy milk"]) button:has-text("To Do")')
+        page.wait_for_timeout(200)
+        values = page.locator(".plan-sub-text").evaluate_all("els => els.map(e => e.value)")
+        assert values == ["Book room"], values
+
+        # The rest: the subtasks header button
+        page.click('.plan-editor button:has-text("Open to To Do")')
+        page.wait_for_timeout(200)
+        assert page.locator(".plan-sub-text").count() == 0, "subtasks left on the block"
+        page.click('.plan-editor button:has-text("Cancel")')
+        page.wait_for_timeout(200)
+
+        page.evaluate("() => setNav('work')")
+        page.wait_for_timeout(400)
+        assert page.get_by_text("Buy milk").count() >= 1, "Buy milk did not reach To Do"
+        assert page.get_by_text("Book room").count() >= 1, "Book room did not reach To Do"
+        assert not errors, errors
+        browser.close()
