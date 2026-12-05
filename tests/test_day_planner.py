@@ -194,3 +194,44 @@ def test_home_shortcut_and_phone_width(app_server):
             assert not errors, errors
             page.close()
         browser.close()
+
+
+def _block_time(page, title):
+    text = page.locator(".plan-block", has_text=title).first.locator(".plan-body span").inner_text()
+    return text.split(" · ")[0].strip()
+
+
+def test_slipped_blocks_show_red_banner_and_readjust_after_now(app_server):
+    # The fixture clock is 19:30. A 16:00 block that is not done has already passed.
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        page, errors = _open(browser, app_server)
+        _add_block(page, "Late task", "16:00")
+        banner = page.locator(".plan-behind")
+        assert banner.count() == 1, "no red banner for a block that has passed"
+        assert "Late task" in banner.inner_text()
+        assert banner.evaluate("el => getComputedStyle(el).color") != "rgb(0, 0, 0)"
+
+        page.click('.plan-behind button:has-text("Readjust")')
+        page.wait_for_timeout(500)
+        new_time = _block_time(page, "Late task")
+        assert new_time >= "19:30", f"not moved to after now: {new_time}"
+        assert page.locator(".plan-behind", has_text="Late task").count() == 0, "banner still lists the readjusted block"
+
+        assert not errors, errors
+        browser.close()
+
+
+def test_shuffle_reorders_slipped_blocks(app_server):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        page, errors = _open(browser, app_server)
+        _add_block(page, "Slip one", "15:00")
+        _add_block(page, "Slip two", "16:00")
+        page.click('.plan-behind button:has-text("Shuffle")')
+        page.wait_for_timeout(400)
+        assert "Shuffled" in (page.evaluate("() => document.getElementById('toast')?.textContent") or ""), "shuffle did not run"
+        for title in ("Slip one", "Slip two"):
+            assert _block_time(page, title) >= "19:30", f"{title} not moved after now"
+        assert not errors, errors
+        browser.close()
