@@ -1,4 +1,4 @@
-const CACHE_NAME = 'astralsurge-os-v5.131';
+const CACHE_NAME = 'astralsurge-os-v5.132';
 const APP_SHELL = [
     new URL('./', self.location.href).href,
     new URL('./index.html', self.location.href).href,
@@ -61,5 +61,24 @@ self.addEventListener('fetch', event => {
             }
             throw error;
         }
+    })());
+});
+
+// Tapping a notification opens the app at the link it carries (for example #/focus or #/plan).
+// An open window is focused and moved to that hash; otherwise a window is opened.
+self.addEventListener('notificationclick', event => {
+    event.notification.close();
+    const data = event.notification.data || {};
+    const target = new URL(data.url || './', self.location.href);
+    const hash = target.hash && /^#\/[a-z-]+$/.test(target.hash) ? target.hash : '';
+    event.waitUntil((async () => {
+        const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        const open = windows.find(c => c.url.startsWith(self.registration.scope));
+        if (open) {
+            await open.focus();
+            if (hash) open.postMessage({ hash });
+            return;
+        }
+        await self.clients.openWindow(new URL('./' + hash, self.location.href).href);
     })());
 });

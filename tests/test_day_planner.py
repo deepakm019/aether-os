@@ -2,6 +2,7 @@
 the + menu (a calendar event also lands in To Do), tap-to-edit blocks with subtasks that can be
 reordered by drag, and the Day planner shortcut on Home. No sideways scroll at 390 and 320 px."""
 import datetime
+import os
 
 from playwright.sync_api import sync_playwright
 
@@ -307,5 +308,45 @@ def test_subtasks_can_become_todo_tasks(app_server):
         page.wait_for_timeout(400)
         assert page.get_by_text("Buy milk").count() >= 1, "Buy milk did not reach To Do"
         assert page.get_by_text("Book room").count() >= 1, "Book room did not reach To Do"
+        assert not errors, errors
+        browser.close()
+
+
+def test_block_start_alert_fires_once_when_the_time_is_crossed(app_server):
+    # The fixture clock is 19:30. A block starting 19:31 is alerted when the clock crosses 19:31.
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        page, errors = _open(browser, app_server)
+        _add_block(page, "Crossing", "19:31", "30")
+        page.clock.set_fixed_time(datetime.datetime(2026, 11, 29, 19, 31, 30))
+        page.evaluate("() => planAlertCheck()")
+        page.wait_for_timeout(150)
+        toast = page.evaluate("() => document.getElementById('toast')?.textContent || ''")
+        assert "Now: Crossing" in toast, toast
+        assert "Start focus" in toast
+        page.evaluate("() => planAlertCheck()")
+        page.wait_for_timeout(50)
+        assert not errors, errors
+        browser.close()
+
+
+def test_auto_plan_order_is_chosen_on_the_plan_screen(app_server):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        page, errors = _open(browser, app_server)
+        page.evaluate("() => setNav('plan')")
+        page.wait_for_selector(".plan-grid")
+        order = page.locator(".plan-order select")
+        assert order.count() == 1
+        assert order.input_value() == "priority", "priority should be the default"
+        _add_todo_for_today(page, "Due task")
+        order.select_option("due")
+        page.wait_for_timeout(100)
+        assert order.input_value() == "due", "choice was lost on refresh"
+        page.click('.plan-page button:has-text("Auto plan")')
+        page.wait_for_timeout(400)
+        assert _block_time(page, "Due task") >= "19:30"
+        sw_path = os.path.join(os.path.dirname(__file__), "..", "sw.js")
+        assert "notificationclick" in open(sw_path, encoding="utf-8").read(), "service worker has no notification click handler"
         assert not errors, errors
         browser.close()
