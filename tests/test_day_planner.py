@@ -350,3 +350,22 @@ def test_auto_plan_order_is_chosen_on_the_plan_screen(app_server):
         assert "notificationclick" in open(sw_path, encoding="utf-8").read(), "service worker has no notification click handler"
         assert not errors, errors
         browser.close()
+
+
+def test_upcoming_is_a_stacked_list_on_phone(app_server):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        for width in (390, 320):
+            page, errors = _open(browser, app_server, width=width, height=740)
+            page.evaluate("() => setNav('plan')")
+            page.wait_for_selector(".plan-upcoming")
+            assert page.locator(".plan-page table").count() == 0, "upcoming should not be a table on phone"
+            rows = page.locator(".plan-up-row")
+            assert rows.count() >= 1, "no upcoming rows to check"
+            box = rows.first.locator(".plan-up-open").bounding_box()
+            assert box["height"] >= 44, f"Open button too small at {width}px: {box}"
+            assert box["width"] >= 60, f"Open button too narrow at {width}px: {box}"
+            assert _overflow(page) <= 0, f"sideways scroll at {width}px"
+            assert not errors, errors
+            page.close()
+        browser.close()

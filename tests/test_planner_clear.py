@@ -111,13 +111,13 @@ def test_upcoming_shows_real_due_tasks_not_sample_commitments(app_server):
         _open(page, app_server)
         page.evaluate("() => setNav('plan')")
         page.wait_for_timeout(250)
-        table = page.locator("section", has_text="Upcoming").locator("tbody")
+        table = page.locator(".plan-upcoming")
         text = table.text_content()
         for sample in ("Demo rehearsal", "Client follow-up", "Workout"):
             assert sample not in text, f"sample commitment still listed: {sample}"
         assert "Finish proposal" in text, "a task due today should appear under Upcoming"
-        before = table.locator("tr").count()
+        before = table.locator(".plan-up-row").count()
         page.locator("button", has_text="Clear plan").click()
         page.wait_for_timeout(250)
-        assert table.locator("tr").count() == before, "clearing the plan must not change Upcoming"
+        assert table.locator(".plan-up-row").count() == before, "clearing the plan must not change Upcoming"
         browser.close()
