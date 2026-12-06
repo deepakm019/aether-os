@@ -184,8 +184,8 @@ def test_home_shortcut_and_phone_width(app_server):
         browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
         for width in (390, 320):
             page, errors = _open(browser, app_server, width=width, height=740)
-            shortcut = page.locator(".quick-actions button", has_text="Day planner")
-            assert shortcut.count() == 1, "Day planner shortcut missing on Home"
+            shortcut = page.locator(".quick-actions button", has_text="Calendar")
+            assert shortcut.count() == 1, "Calendar shortcut missing on Home"
             assert page.locator(".quick-actions button", has_text="Shopping list").count() == 1
             assert _overflow(page) <= 0, f"sideways scroll on Home at {width}px"
             shortcut.click()
