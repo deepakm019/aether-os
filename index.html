@@ -1638,6 +1638,165 @@ html[data-theme="light"] .row-title{color:#0f1216;font-weight:700}
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
+<script id="invest-math">
+/* Investment and goal maths for the Invest screen, plus the best-option questionnaire logic.
+   Pure functions, no DOM access. tests/unit/invest-math.test.js reads this block, so keep it self-contained.
+   Estimates only: returns are assumptions the user can change, not forecasts. */
+(function (root) {
+  'use strict';
+  var MAX_YEARS = 50;
+  var RISK_RETURN = { Low: 7, Medium: 10, High: 12 };
+
+  function num(v, d) { var x = Number(v); return isFinite(x) ? x : d; }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function monthlyFactor(annualPct) { return 1 + num(annualPct, 0) / 100 / 12; }
+
+  // Month-by-month growth. Each monthly contribution is made at the start of its month and compounds monthly.
+  // Yearly step-up: the monthly amount in year y (0-based) is monthly * (1 + stepUpPct/100)^y.
+  // The lump sum is invested on day one. Inflation, when given, only restates the result in today's money.
+  function project(o) {
+    var years = clamp(Math.round(num(o.years, 0)), 0, MAX_YEARS);
+    var f = monthlyFactor(o.annualReturnPct);
+    var monthly = Math.max(0, num(o.monthly, 0));
+    var step = num(o.stepUpPct, 0) / 100;
+    var lump = Math.max(0, num(o.lumpSum, 0));
+    var value = lump, invested = lump, rows = [];
+    for (var y = 0; y < years; y++) {
+      var c = monthly * Math.pow(1 + step, y);
+      for (var m = 0; m < 12; m++) { value = (value + c) * f; invested += c; }
+      rows.push({ year: y + 1, monthly: c, invested: invested, value: value, gains: value - invested });
+    }
+    var infl = Math.pow(1 + num(o.inflationPct, 0) / 100, years);
+    return {
+      years: years, invested: invested, corpus: value, gains: value - invested,
+      realCorpus: value / infl, rows: rows
+    };
+  }
+
+  // Starting monthly amount that reaches the target. The corpus is linear in the monthly amount, so this is exact.
+  function requiredMonthly(o) {
+    var target = Math.max(0, num(o.target, 0));
+    var base = project(Object.assign({}, o, { monthly: 0 })).corpus;
+    if (base >= target) return { monthly: 0, reachable: true, surplusLump: base - target };
+    var unit = project(Object.assign({}, o, { monthly: 1 })).corpus - base;
+    if (!(unit > 0)) return { monthly: null, reachable: false };
+    return { monthly: (target - base) / unit, reachable: true, surplusLump: 0 };
+  }
+
+  // Yearly step-up (%) needed for the target with a given starting monthly amount. Bisection on 0 to 100%.
+  // Returns step 0 when the target is already reached, and reachable false when even 100% is not enough.
+  function requiredStepUp(o) {
+    var target = Math.max(0, num(o.target, 0));
+    function corpusAt(step) { return project(Object.assign({}, o, { stepUpPct: step })).corpus; }
+    if (corpusAt(0) >= target) return { stepUpPct: 0, reachable: true };
+    if (corpusAt(100) < target) return { stepUpPct: null, reachable: false };
+    var lo = 0, hi = 100;
+    for (var i = 0; i < 60; i++) {
+      var mid = (lo + hi) / 2;
+      if (corpusAt(mid) >= target) hi = mid; else lo = mid;
+    }
+    return { stepUpPct: Math.round(hi * 100) / 100, reachable: true };
+  }
+
+  // First whole number of years (up to MAX_YEARS) at which the plan reaches the target, or null.
+  function yearsToTarget(o) {
+    var target = Math.max(0, num(o.target, 0));
+    for (var y = 0; y <= MAX_YEARS; y++) {
+      if (project(Object.assign({}, o, { years: y })).corpus >= target) return y;
+    }
+    return null;
+  }
+
+  // Expected long-term return (% a year, before tax) for a risk level. Assumptions, shown to the user.
+  function expectedReturn(risk) {
+    return RISK_RETURN.hasOwnProperty(risk) ? RISK_RETURN[risk] : RISK_RETURN.Medium;
+  }
+
+  // Best-option questionnaire. Returns a headline, supporting points and the numbers behind them.
+  // a: { income, expenses, otherEmi, loanEmi, loanRate, emergencyMonths, spare, horizonYears, risk, goal }
+  function recommendPlan(a) {
+    var income = Math.max(0, num(a.income, 0));
+    var expenses = Math.max(0, num(a.expenses, 0));
+    var otherEmi = Math.max(0, num(a.otherEmi, 0));
+    var loanEmi = Math.max(0, num(a.loanEmi, 0));
+    var loanRate = Math.max(0, num(a.loanRate, 0));
+    var emergency = Math.max(0, num(a.emergencyMonths, 0));
+    var spare = Math.max(0, num(a.spare, 0));
+    var horizon = Math.max(0, num(a.horizonYears, 0));
+    var risk = RISK_RETURN.hasOwnProperty(a.risk) ? a.risk : 'Medium';
+    var goal = a.goal || 'Balanced';
+
+    var totalEmi = loanEmi + otherEmi;
+    var emiShare = income > 0 ? totalEmi / income * 100 : null;
+    var surplus = income - expenses - totalEmi;
+    var expReturn = expectedReturn(risk);
+    // The loan is a guaranteed saving at its rate, so compare it with the expected return on investing.
+    // "Debt free sooner" lowers the bar for prepaying; "Grow wealth" raises it.
+    var threshold = expReturn + (goal === 'Debt free sooner' ? -2 : goal === 'Grow wealth' ? 2 : 0);
+    var points = [];
+    var head = null;
+
+    if (income <= 0) {
+      return { headline: { tone: 'info', text: 'Enter your monthly take-home pay to get a recommendation.' }, points: [], numbers: null };
+    }
+
+    var verdict = emiShare > 50 ? 'Stretched' : emiShare > 40 ? 'Watch' : 'Comfortable';
+    if (emiShare !== null && emiShare > 40) {
+      head = { tone: 'hold', text: 'Your EMIs take ' + emiShare.toFixed(0) + '% of take-home pay' };
+      points.push({ tone: 'hold', text: 'Common guidance is to keep all EMIs under about 40% of take-home pay. Above that, a small income drop can cause missed payments.' });
+    }
+    if (surplus < 0) {
+      if (!head) head = { tone: 'hold', text: 'Your monthly outflow is more than your income' };
+      points.push({ tone: 'hold', text: 'Expenses and EMIs add up to more than take-home pay. Cut costs or extend the loan tenure before investing or prepaying.' });
+    }
+    if (emergency < 3) {
+      if (!head) head = { tone: 'hold', text: 'Build an emergency fund first' };
+      points.push({ tone: 'hold', text: 'You have ' + emergency.toFixed(1) + ' months of expenses saved. Aim for 3 to 6 months before prepaying or locking money away.' });
+    } else if (emergency < 6) {
+      points.push({ tone: 'consider', text: 'You have ' + emergency.toFixed(1) + ' months saved. Six months is a comfortable target.' });
+    }
+
+    if (loanEmi > 0 && loanRate > 0) {
+      if (loanRate >= threshold) {
+        if (!head && emergency >= 3) head = { tone: 'do', text: 'Prepay the loan with spare cash' };
+        points.push({ tone: 'do', text: 'The loan costs ' + loanRate.toFixed(2) + '% a year. A ' + risk.toLowerCase() + '-risk investment is assumed to return about ' + threshold.toFixed(0) + '%, so paying the loan is the safer gain.' });
+      } else {
+        if (!head && emergency >= 3) head = { tone: 'consider', text: 'Invest and keep the loan running' };
+        points.push({ tone: 'consider', text: 'The loan costs ' + loanRate.toFixed(2) + '% a year, less than the ' + expReturn + '% assumed for ' + risk.toLowerCase() + ' risk. Keep paying the EMI and invest what you can. Returns are not guaranteed.' });
+      }
+    }
+
+    if (horizon > 0 && horizon < 3) {
+      points.push({ tone: 'hold', text: 'With under 3 years, market falls can wipe out gains. Keep short-term money in savings or a fixed deposit.' });
+    } else if (horizon >= 7 && risk === 'Low') {
+      points.push({ tone: 'info', text: 'A long horizon can absorb some risk. A low-risk choice may leave growth on the table.' });
+    }
+
+    if (surplus > 0 && emergency >= 3) {
+      points.push({ tone: 'do', text: 'About ' + money(surplus) + ' a month is left after expenses and EMIs. Setting aside even half of it adds up quickly.' });
+    }
+
+    if (!head) head = { tone: 'info', text: 'Keep a steady plan and review each year' };
+
+    return {
+      headline: head,
+      points: points,
+      numbers: {
+        totalEmi: totalEmi, emiShare: emiShare, verdict: verdict, surplus: surplus,
+        expectedReturn: expReturn, threshold: threshold, loanRate: loanRate, suggestedMonthly: Math.max(0, Math.round(surplus * 0.5))
+      }
+    };
+  }
+
+  function money(v) { return '₹' + Math.round(Number(v) || 0).toLocaleString('en-IN'); }
+
+  root.InvestMath = {
+    MAX_YEARS: MAX_YEARS, RISK_RETURN: RISK_RETURN,
+    project: project, requiredMonthly: requiredMonthly, requiredStepUp: requiredStepUp,
+    yearsToTarget: yearsToTarget, expectedReturn: expectedReturn, recommendPlan: recommendPlan
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
 <script id="dog-companion">
 /* AstralSurge OS: dog training companion.
    Pure logic first (testable in Node, see tests/unit), then a small renderer and one delegated click handler.
@@ -5720,7 +5879,7 @@ function shopToggle(id){toggleWishlistBought(id);refreshShopping()}
 function shopDelete(id){const w=state.wishlist.find(x=>x.id===id);if(!w)return;if(!confirm(`Remove "${w.title}" from the shopping list?`))return;state.wishlist=state.wishlist.filter(x=>x.id!==id);persist();render();refreshShopping();toast('Removed')}
 Object.assign(window,{openShopping,addShoppingItem,shopToggle,shopDelete,refreshShopping,shoppingPopupView});
 /* ===== Loans: list, calculator, schedule, prepayment simulator, settings and entry form ===== */
-let loanCalc={principal:2000000,rate:9,mode:'emi',months:180,emi:20000};
+let loanCalc={principal:2000000,rate:9,mode:'emi',months:180,emi:20000,start:null};
 let prepayDraft={id:null,month:0,amount:'',usedThisYear:'',mode:null};
 const findLoan=id=>(state.loans||[]).find(x=>x.id===id);
 const loanSettingsNow=()=>LoanMath.normalizeLoanSettings(state.loanSettings);
@@ -5832,12 +5991,15 @@ document.addEventListener('pointerdown',lchartPointer,{passive:true});
 document.addEventListener('pointermove',lchartPointer,{passive:true});
 document.addEventListener('keydown',lchartKey,true);
 /* Chart builders used by the Loans screen. */
-function loanChartSvg(rows,principal,totalInterest){
+function loanChartSvg(rows,principal,totalInterest,startKey){
   if(!rows.length)return '';
   const n=rows.length;let cum=0;const balance=[],paid=[],principalPaid=[];
   rows.forEach(r=>{cum+=r.interest;balance.push(r.balance);paid.push(cum);principalPaid.push(Math.max(0,principal-r.balance))});
   const ticks=[];const every=n>60?24:(n>24?12:6);for(let i=0;i<n;i+=every)ticks.push({i,text:i===0?'Now':`${Math.round((i+1)/12*10)/10} yr`});
-  return lineChartHtml({n,aria:'Balance falls to zero while interest paid rises',series:[{name:'Balance left',color:'#7aa2ff',values:balance},{name:'Interest paid so far',color:'#d98a3d',values:paid}],fmtTip:loanMoney,tipTitle:i=>`Month ${i+1} · ${monthLabelAhead(i+1)}`,extra:i=>[['Principal paid so far',loanMoney(principalPaid[i])]],xTicks:ticks});
+  const label=i=>startKey?monthLabelFrom(startKey,i+1):monthLabelAhead(i+1);
+  const half=balance.findIndex(v=>v<=principal/2);
+  const caption=half>=0?`Half of the loan is repaid by ${label(half)}. Touch, drag or hover to read any month.`:'Touch, drag or hover to read any month.';
+  return lineChartHtml({n,aria:'Balance falls to zero while interest paid rises',series:[{name:'Balance left',color:'#7aa2ff',values:balance},{name:'Interest paid so far',color:'#d98a3d',values:paid}],fmtTip:loanMoney,tipTitle:i=>`Month ${i+1} · ${label(i)}`,extra:i=>[['Principal paid so far',loanMoney(principalPaid[i])],['Share of loan repaid',Math.round(principalPaid[i]/principal*100)+'%']],xTicks:ticks,caption});
 }
 function yearlyBarsHtml(yrs){
   if(!yrs.length)return '';
@@ -5898,7 +6060,7 @@ function loanCalcForm(){
   const c=loanCalc;
   const pMax=Math.max(50000000,Number(c.principal)||0);
   const xMax=c.mode==='emi'?Math.max(360,Number(c.months)||0):Math.max(500000,Number(c.emi)||0);
-  return `<div class="grid grid-2">${loanSlider('lc-p','Amount (₹)','amount',10000,pMax,1000,c.principal)}${loanSlider('lc-r','Interest rate (% a year)','pct',0,40,0.05,c.rate)}</div><div class="grid grid-2"><div class="field"><label for="lc-mode">Solve for</label><select id="lc-mode" onchange="loanCalcRead(true)"><option value="emi" ${c.mode==='emi'?'selected':''}>Monthly EMI</option><option value="tenure" ${c.mode==='tenure'?'selected':''}>Time to repay</option></select></div>${c.mode==='emi'?loanSlider('lc-x','Tenure','months',1,xMax,1,c.months):loanSlider('lc-x','Monthly EMI (₹)','emi',500,xMax,500,c.emi)}</div>`;
+  return `<div class="field"><label for="lc-start">Loan start date</label><input id="lc-start" type="date" value="${esc(loanStartKey())}" onchange="loanCalcRead(true)"><div class="field-help">Moves the dates when the loan starts and ends. The cost only changes if the rate does.</div></div><div class="grid grid-2">${loanSlider('lc-p','Amount (₹)','amount',10000,pMax,1000,c.principal)}${loanSlider('lc-r','Interest rate (% a year)','pct',0,40,0.05,c.rate)}</div><div class="grid grid-2"><div class="field"><label for="lc-mode">Solve for</label><select id="lc-mode" onchange="loanCalcRead(true)"><option value="emi" ${c.mode==='emi'?'selected':''}>Monthly EMI</option><option value="tenure" ${c.mode==='tenure'?'selected':''}>Time to repay</option></select></div>${c.mode==='emi'?loanSlider('lc-x','Tenure','months',1,xMax,1,c.months):loanSlider('lc-x','Monthly EMI (₹)','emi',500,xMax,500,c.emi)}</div>`;
 }
 function loanCalcRead(structural){
   const g=id=>document.getElementById(id);
@@ -5908,8 +6070,10 @@ function loanCalcRead(structural){
   loanCalc.principal=Number(g('lc-p').value);
   loanCalc.rate=Number(g('lc-r').value);
   loanCalc.mode=g('lc-mode').value;
+  if(g('lc-start'))loanCalc.start=g('lc-start').value||null;
   if(structural){render();return}
   g('loan-calc-out').innerHTML=loanCalcResult();
+  const cmp=g('loan-start-cmp-out');if(cmp)cmp.innerHTML=loanStartCmpResult();
 }
 function loanCalcResult(){
   const c=loanCalc,P=c.principal,R=c.rate;
@@ -5927,7 +6091,7 @@ function loanCalcResult(){
   const s=LoanMath.schedule(P,R,payment);
   if(s.neverRepays)return never;
   const total=P+s.totalInterest,share=s.totalInterest/total*100;
-  return `<div class="grid grid-3" style="margin-top:14px"><div class="metric surface"><div class="label">Monthly EMI</div><div class="value">${loanMoney(payment)}</div></div><div class="metric surface"><div class="label">Time to repay</div><div class="value">${fmtTenure(s.months)}</div></div><div class="metric surface"><div class="label">Total interest</div><div class="value">${loanMoney(s.totalInterest)}</div><div class="trend">${share.toFixed(1)}% of what you pay</div></div></div><div class="trend" style="margin-top:8px">Total payable ${loanMoney(total)}.</div>${s.truncated?'':loanChartSvg(s.rows,P,s.totalInterest)}`;
+  return `<div class="grid grid-3" style="margin-top:14px"><div class="metric surface"><div class="label">Monthly EMI</div><div class="value">${loanMoney(payment)}</div></div><div class="metric surface"><div class="label">Time to repay</div><div class="value">${fmtTenure(s.months)}</div></div><div class="metric surface"><div class="label">Total interest</div><div class="value">${loanMoney(s.totalInterest)}</div><div class="trend">${share.toFixed(1)}% of what you pay</div></div></div><div class="trend" style="margin-top:8px">Total payable ${loanMoney(total)}. Last EMI ${fullDate(LoanMath.addMonthsKey(loanStartKey(),s.months))}, starting ${fullDate(loanStartKey())}.</div>${donutHtml({aria:'Principal and interest split',parts:[{label:'Principal',value:P,color:'#7aa2ff'},{label:'Interest',value:s.totalInterest,color:'#d98a3d'}],fmt:loanMoney,center:share.toFixed(0)+'%',sub:'interest'})}${s.truncated?'':loanChartSvg(s.rows,P,s.totalInterest,loanStartKey())}`;
 }
 function loanSettingsHtml(){
   const st=loanSettingsNow();
@@ -5970,18 +6134,158 @@ function loanCardAdvice(l){
   const a=loanAdviceFor(l,sim,st.defaultMode).advice.headline;
   return `<div class="row-meta"><span class="chip">${TONE_LABEL[a.tone]||'Note'}</span> ${esc(a.text)}</div>`;
 }
+/* ---- Date helpers for start dates ---- */
+const isKeyDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''));
+const fullDate=k=>{if(!isKeyDate(k))return '—';return new Date(k+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})};
+const monthLabelFrom=(key,k)=>new Date(LoanMath.addMonthsKey(key,k)+'T12:00:00').toLocaleDateString('en-IN',{month:'short',year:'numeric'});
+function monthsBetweenKeys(a,b){const[ya,ma]=a.split('-').map(Number),[yb,mb]=b.split('-').map(Number);return (yb-ya)*12+(mb-ma)}
+function loanStartKey(){return isKeyDate(loanCalc.start)?loanCalc.start:isoDate(new Date())}
+/* ---- Donut: share of a total split into parts (principal vs interest) ---- */
+function donutHtml(cfg){
+  const vals=cfg.parts.map(p=>Math.max(0,Number(p.value)||0)),tot=vals.reduce((a,b)=>a+b,0);
+  if(!(tot>0))return '';
+  const R=54,C=2*Math.PI*R;let off=0;
+  const segs=cfg.parts.map((p,i)=>{const len=C*vals[i]/tot;const s=`<circle r="${R}" cx="70" cy="70" fill="none" stroke="${p.color}" stroke-width="18" stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 70 70)"/>`;off+=len;return s}).join('');
+  const legend=cfg.parts.map((p,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0;font-size:14px"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:${p.color}"></i>${esc(p.label)}</span><b style="font-variant-numeric:tabular-nums">${esc(cfg.fmt(vals[i]))} · ${(vals[i]/tot*100).toFixed(0)}%</b></div>`).join('');
+  return `<figure style="margin:14px 0 0;display:flex;gap:18px;align-items:center;flex-wrap:wrap"><svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="${esc(cfg.aria)}" style="flex:0 0 140px"><circle r="${R}" cx="70" cy="70" fill="none" stroke="var(--line)" stroke-width="18"/>${segs}<text x="70" y="68" text-anchor="middle" style="fill:var(--text);font-size:15px;font-weight:700">${esc(cfg.center)}</text><text x="70" y="85" text-anchor="middle" style="fill:var(--muted);font-size:10px">${esc(cfg.sub)}</text></svg><div style="flex:1 1 180px;min-width:0">${legend}</div></figure>`;
+}
+/* ---- Loan: compare two start dates (same amount and tenure) ---- */
+let loanStartCmp={b:null,rate:null};
+function loanStartCmpBlock(){return `<div class="loan-start-cmp">${loanStartCmpForm()}<div id="loan-start-cmp-out" aria-live="polite">${loanStartCmpResult()}</div></div>`}
+function loanStartCmpForm(){
+  const a=loanStartKey(),b=isKeyDate(loanStartCmp.b)?loanStartCmp.b:LoanMath.addMonthsKey(a,6),rb=loanStartCmp.rate!=null?loanStartCmp.rate:loanCalc.rate;
+  return `<h3 style="margin:18px 0 6px">Compare two start dates</h3><div class="quiet">Same amount and tenure. The dates move, so the cost only changes if the rate for the second start is different.</div><div class="grid grid-2" style="margin-top:8px"><div class="field"><label for="lcs-b">Second start date</label><input id="lcs-b" type="date" value="${esc(b)}" oninput="loanStartCmpRead()"></div><div class="field"><label for="lcs-rb">Rate for the second start (% a year)</label><input id="lcs-rb" type="number" min="0" max="${LoanMath.MAX_RATE}" step="0.05" value="${esc(rb)}" oninput="loanStartCmpRead()"></div></div>`;
+}
+function loanStartCmpRead(){
+  const g=id=>document.getElementById(id);if(!g('lcs-b'))return;
+  loanStartCmp.b=g('lcs-b').value||null;
+  const r=g('lcs-rb').value;loanStartCmp.rate=r===''?null:Number(r);
+  const o=g('loan-start-cmp-out');if(o)o.innerHTML=loanStartCmpResult();
+}
+function loanStartCmpResult(){
+  const c=loanCalc,P=Number(c.principal),R=Number(c.rate),a=loanStartKey();
+  const b=isKeyDate(loanStartCmp.b)?loanStartCmp.b:LoanMath.addMonthsKey(a,6);
+  const rb=loanStartCmp.rate!=null?loanStartCmp.rate:R;
+  if(!(P>0)||!(R>=0)||R>LoanMath.MAX_RATE)return '';
+  if(!(rb>=0&&rb<=LoanMath.MAX_RATE))return `<div class="quiet">Enter a rate from 0 to ${LoanMath.MAX_RATE}% for the second start.</div>`;
+  const tenure=c.mode==='emi'?Math.round(Number(c.months)):LoanMath.tenureFromEmi(P,R,Number(c.emi));
+  if(!(tenure>=1&&tenure<=LoanMath.MAX_MONTHS))return '<div class="quiet">Set a tenure or EMI above to compare start dates.</div>';
+  const payA=LoanMath.emi(P,R,tenure),payB=LoanMath.emi(P,rb,tenure);
+  const sA=LoanMath.schedule(P,R,payA),sB=LoanMath.schedule(P,rb,payB);
+  if(sA.neverRepays||sB.neverRepays)return '';
+  const row=(name,start,rate,pay,s)=>`<tr><th scope="row">${esc(name)}</th><td>${fullDate(start)}</td><td>${fullDate(LoanMath.addMonthsKey(start,tenure))}</td><td>${rate.toFixed(2)}%</td><td>${loanMoney(pay)}</td><td>${loanMoney(s.totalInterest)}</td></tr>`;
+  const shift=monthsBetweenKeys(a,b),m=Math.abs(shift),diff=sB.totalInterest-sA.totalInterest;
+  const when=shift===0?'Both start in the same month.':`The second start is ${m} month${m===1?'':'s'} ${shift>0?'later':'earlier'}, so it ends ${m} month${m===1?'':'s'} ${shift>0?'later':'earlier'}.`;
+  const cost=Math.abs(diff)<0.005?'Total interest is the same.':`Total interest is ${diff>0?'higher':'lower'} by ${loanMoney(Math.abs(diff))}.`;
+  return `<div class="table-wrap" style="margin-top:12px"><table class="table loan-sim"><thead><tr><th>Scenario</th><th>Starts</th><th>Last EMI</th><th>Rate</th><th>EMI</th><th>Total interest</th></tr></thead><tbody>${row('First',a,R,payA,sA)}${row('Second',b,rb,payB,sB)}</tbody></table></div><div class="quiet" style="margin-top:8px">${esc(when)} ${esc(cost)}</div>`;
+}
+/* ---- Best-option questionnaire (in a modal; answers are not saved) ---- */
+let bestOpt={prefill:{},input:null,result:null};
+function openBestOption(){
+  const l=(state.loans||[]).find(x=>x.status!=='Closed');
+  const s=l?LoanMath.summarize(l):null;
+  bestOpt={prefill:l&&s?{loanEmi:isFinite(s.emi)?Math.round(s.emi):'',loanRate:l.rate}:{},input:null,result:null};
+  openModal(bestOptionModal);
+}
+function bestOptionResultHtml(r){
+  if(!r.numbers)return `<div class="empty"><strong>${esc(r.headline.text)}</strong></div>`;
+  const n=r.numbers;
+  return `<div class="panel surface" style="padding:14px"><div class="eyebrow">Recommendation</div><div class="row-title" style="margin:4px 0 8px">${esc(r.headline.text)}</div><div class="grid grid-3"><div class="metric surface"><div class="label">EMIs as share of take-home</div><div class="value">${n.emiShare.toFixed(0)}%</div><div class="trend">${esc(n.verdict)}</div></div><div class="metric surface"><div class="label">Left after spending and EMIs</div><div class="value">${loanMoney(n.surplus)}</div></div><div class="metric surface"><div class="label">Suggested monthly to invest</div><div class="value">${loanMoney(n.suggestedMonthly)}</div><div class="trend">Half of what is left</div></div></div><ul class="loan-points" style="margin-top:10px">${r.points.map(p=>`<li><span class="chip">${TONE_LABEL[p.tone]||'Note'}</span> ${esc(p.text)}</li>`).join('')}</ul><div style="margin-top:10px"><button class="btn primary" type="button" onclick="investFromBestOption()">Plan this in Invest</button></div><div class="quiet" style="margin-top:8px">Guidance from the numbers you enter, not financial advice. Return assumptions: low risk 7%, medium 10%, high 12% a year before tax.</div></div>`;
+}
+function bestOptionModal(){
+  const v=k=>{const src=bestOpt.input||bestOpt.prefill||{};return esc(src[k]??'')};
+  const sel=(k,opts,def)=>{const cur=(bestOpt.input&&bestOpt.input[k])||def;return opts.map(o=>`<option value="${esc(o)}" ${o===cur?'selected':''}>${esc(o)}</option>`).join('')};
+  const num=(id,label,k,help)=>`<div class="field"><label for="bo-${id}">${label}</label><input id="bo-${id}" name="${k}" type="number" min="0" step="any" inputmode="decimal" value="${v(k)}">${help?`<div class="field-help">${help}</div>`:''}</div>`;
+  return `<div class="modal-head" style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><div class="eyebrow">Money</div><h2 id="modal-title" style="margin:4px 0">Find my best option</h2><div class="quiet">Answer a few questions. Nothing is saved.</div></div><button class="btn icon-btn" type="button" onclick="closeModal()" aria-label="Close">×</button></div>${bestOpt.result?`<div style="margin-top:12px">${bestOptionResultHtml(bestOpt.result)}</div>`:''}<form class="form" onsubmit="bestOptionSubmit(event)" style="margin-top:14px"><div class="grid grid-2">${num('income','Monthly take-home pay (₹)','income')}${num('expenses','Monthly living expenses (₹)','expenses','Rent, food, bills, transport. Not EMIs.')}${num('loan-emi','EMI for the loan you are deciding about (₹)','loanEmi')}${num('loan-rate','Rate on that loan (% a year)','loanRate')}${num('other-emi','Other EMIs and debt payments (₹)','otherEmi','Cards, other loans. Leave empty if none.')}${num('emergency','Months of expenses you have saved','emergencyMonths','Cash or easy-to-withdraw savings, in months.')}${num('spare','Spare cash you could put to work (₹)','spare')}${num('horizon','How many years until you need this money','horizonYears')}</div><div class="grid grid-2"><div class="field"><label for="bo-risk">Comfort with ups and downs</label><select id="bo-risk" name="risk">${sel('risk',['Low','Medium','High'],'Medium')}</select></div><div class="field"><label for="bo-goal">What matters most</label><select id="bo-goal" name="goal">${sel('goal',['Debt free sooner','Balanced','Grow wealth'],'Balanced')}</select></div></div><div style="margin-top:12px"><button class="btn primary" type="submit">Get my recommendation</button></div></form>`;
+}
+function bestOptionSubmit(e){
+  e.preventDefault();
+  const f=new FormData(e.target),n=k=>Math.max(0,Number(f.get(k))||0);
+  const input={income:n('income'),expenses:n('expenses'),otherEmi:n('otherEmi'),loanEmi:n('loanEmi'),loanRate:n('loanRate'),emergencyMonths:n('emergencyMonths'),spare:n('spare'),horizonYears:n('horizonYears'),risk:String(f.get('risk')||'Medium'),goal:String(f.get('goal')||'Balanced')};
+  bestOpt.input=Object.assign({},input);
+  bestOpt.result=InvestMath.recommendPlan(input);
+  openModal(bestOptionModal);
+}
+function investFromBestOption(){
+  const r=bestOpt.result;
+  if(r&&r.numbers)invDraft.monthly=Math.min(500000,Math.max(0,r.numbers.suggestedMonthly));
+  closeModal();setNav('invest');
+}
+/* ---- Invest screen: growth planner and goal backtrack ---- */
+let invDraft={monthly:10000,stepUp:10,lump:0,ret:12,years:10,infl:6};
+let invGoal={target:10000000,years:15,ret:12,lump:0,monthly:10000,stepUp:0,solve:'monthly'};
+const rupee=v=>(Number(v)<0?'−':'')+'₹'+Math.abs(Math.round(Number(v)||0)).toLocaleString('en-IN');
+const invFmt={money:v=>rupee(v),pct:v=>Number(v).toFixed(1)+'%',years:v=>{const y=Math.round(v);return y+(y===1?' year':' years')}};
+function invSlider(id,label,fmt,min,max,step,value,scope,key){
+  const v=Math.min(Math.max(Number(value)||0,min),max),shown=invFmt[fmt](v);
+  return `<div class="field loan-slider"><div class="loan-slider-head"><label for="${id}">${label}</label><output id="${id}-out" for="${id}">${esc(shown)}</output></div><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${v}" data-fmt="${fmt}" data-scope="${scope}" data-key="${key}" aria-valuetext="${esc(shown)}" oninput="invInput(this)"></div>`;
+}
+function invInput(el){
+  const scope=el.dataset.scope==='goal'?invGoal:invDraft;
+  scope[el.dataset.key]=Number(el.value);
+  const out=document.getElementById(el.id+'-out');
+  if(out)out.textContent=invFmt[el.dataset.fmt](Number(el.value));
+  el.setAttribute('aria-valuetext',out?out.textContent:el.value);
+  invRefresh();
+}
+function invRefresh(){
+  const g=document.getElementById('inv-growth-out');if(g)g.innerHTML=invGrowthHtml();
+  const o=document.getElementById('inv-goal-out');if(o)o.innerHTML=invGoalHtml();
+}
+function invSolveSet(v){invGoal.solve=v;render()}
+function invGrowthHtml(){
+  const d=invDraft;
+  const p=InvestMath.project({monthly:d.monthly,stepUpPct:d.stepUp,lumpSum:d.lump,annualReturnPct:d.ret,years:d.years,inflationPct:d.infl});
+  const metric=(l,v,t)=>`<div class="metric surface"><div class="label">${l}</div><div class="value">${v}</div>${t?`<div class="trend">${t}</div>`:''}</div>`;
+  const head=`<div class="grid grid-3" style="margin-top:14px">${metric('Total invested',rupee(p.invested))}${metric('Value at the end',rupee(p.corpus),`Gains ${rupee(p.gains)}`)}${metric("In today's money",rupee(p.realCorpus),d.infl>0?`After ${d.infl}% a year inflation`:'Inflation not counted')}</div>`;
+  if(!p.rows.length)return `<div class="quiet" style="margin-top:12px">Set a number of years to see the growth.</div>${p.corpus>0?head:''}`;
+  const yrs=p.rows,every=Math.max(1,Math.ceil(yrs.length/6));
+  const chart=stackChartHtml({n:yrs.length,aria:'Invested amount and gains each year',series:[{name:'Invested',color:'#7aa2ff',values:yrs.map(r=>r.invested)},{name:'Gains',color:'#d98a3d',values:yrs.map(r=>Math.max(0,r.gains))}],fmtTip:loanMoney,tipTitle:i=>`Year ${yrs[i].year}`,extra:i=>[['Value at end of year',rupee(yrs[i].value)],['Monthly amount this year',rupee(yrs[i].monthly)]],xTicks:yrs.map((r,i)=>({i,text:i%every===0?`Yr ${r.year}`:''})).filter(t=>t.text),caption:'Blue is what you put in. Amber is growth. Touch or hover a year to read it.'});
+  const table=`<details style="margin-top:12px"><summary>Year by year</summary><div class="table-wrap" style="margin-top:8px"><table class="table loan-sim"><thead><tr><th>Year</th><th>Monthly</th><th>Invested</th><th>Value</th><th>Gains</th></tr></thead><tbody>${yrs.map(r=>`<tr><td>${r.year}</td><td>${rupee(r.monthly)}</td><td>${rupee(r.invested)}</td><td>${rupee(r.value)}</td><td>${rupee(r.gains)}</td></tr>`).join('')}</tbody></table></div></details>`;
+  return head+chart+table;
+}
+function invGoalForm(){
+  const g=invGoal,s=(k,label,fmt,min,max,step)=>invSlider('ig-'+k,label,fmt,min,max,step,g[k],'goal',k);
+  const opt=(v,label)=>`<option value="${v}" ${g.solve===v?'selected':''}>${label}</option>`;
+  return `<div class="field"><label for="ig-solve">Solve for</label><select id="ig-solve" onchange="invSolveSet(this.value)">${opt('monthly','Monthly amount needed')}${opt('stepup','Yearly step-up needed')}${opt('years','Years needed')}</select></div><div class="grid grid-2">${s('target','Target amount (₹)','money',100000,100000000,100000)}${g.solve!=='years'?s('years','Years to reach it','years',1,40,1):''}</div><div class="grid grid-2">${s('ret','Expected return (% a year)','pct',0,30,0.5)}${s('lump','Lump sum to start with (₹)','money',0,10000000,10000)}</div><div class="grid grid-2">${g.solve!=='stepup'?s('monthly','Monthly amount (₹)','money',0,500000,500):''}${g.solve!=='monthly'?s('stepUp','Yearly step-up','pct',0,30,0.5):''}</div>`;
+}
+function invGoalHtml(){
+  const g=invGoal,base={target:g.target,years:g.years,annualReturnPct:g.ret,lumpSum:g.lump};
+  const box=(h)=>`<div class="panel surface" style="padding:14px;margin-top:14px">${h}</div>`;
+  const metricBox=(label,value,note)=>box(`<div class="eyebrow">${esc(label)}</div><div class="value" style="font-size:24px;font-weight:700;margin:4px 0;font-variant-numeric:tabular-nums">${value}</div><div class="quiet">${esc(note)}</div>`);
+  if(g.solve==='monthly'){
+    const r=InvestMath.requiredMonthly(Object.assign({},base,{stepUpPct:g.stepUp}));
+    if(!r.reachable)return box(`<div class="row-title">Not reachable with these settings</div><div class="quiet">Try more years, a higher return or a yearly step-up.</div>`);
+    const check=InvestMath.project(Object.assign({},base,{monthly:r.monthly,stepUpPct:g.stepUp})).corpus;
+    if(r.monthly===0)return metricBox('Monthly amount needed','₹0',`Your lump sum already reaches ${rupee(g.target)}.`);
+    return metricBox('Monthly amount needed, starting month one',rupee(r.monthly),`With a ${g.stepUp}% yearly step-up this reaches ${rupee(check)} in ${g.years} years at ${g.ret}% a year. Estimate only.`);
+  }
+  if(g.solve==='stepup'){
+    const r=InvestMath.requiredStepUp(Object.assign({},base,{monthly:g.monthly}));
+    if(!r.reachable)return box(`<div class="row-title">Not reachable, even with a 100% step-up</div><div class="quiet">Try more years or a larger monthly amount.</div>`);
+    if(r.stepUpPct===0)return metricBox('Yearly step-up needed','0%',`Your monthly amount already reaches ${rupee(g.target)} without a step-up.`);
+    return metricBox('Yearly step-up needed',r.stepUpPct.toFixed(2)+'%',`Raise your monthly amount by this much each year to reach ${rupee(g.target)} in ${g.years} years.`);
+  }
+  const y=InvestMath.yearsToTarget(Object.assign({},base,{monthly:g.monthly,stepUpPct:g.stepUp}));
+  if(y===null)return box(`<div class="row-title">Not reached within ${InvestMath.MAX_YEARS} years</div><div class="quiet">Increase the monthly amount or the step-up.</div>`);
+  if(y===0)return metricBox('Years needed','0',`Your lump sum already reaches ${rupee(g.target)}.`);
+  return metricBox('Years needed',`${y} ${y===1?'year':'years'}`,`With ${rupee(g.monthly)} a month and a ${g.stepUp}% yearly step-up, at ${g.ret}% a year.`);
+}
+function viewInvest(){
+  return `<div class="page"><div class="eyebrow">Money</div><div class="h1">Invest, step by step</div><div class="lead">Plan a monthly investment with an optional yearly step-up, or work backwards from the amount you want. Nothing is saved. Results are estimates.</div><section class="section panel"><div class="panel-header"><h2>Growth planner</h2><small>monthly, with yearly step-ups</small></div><div class="loan-calc"><div class="grid grid-2">${invSlider('iv-m','Monthly investment (₹)','money',0,500000,500,invDraft.monthly,'draft','monthly')}${invSlider('iv-s','Yearly step-up','pct',0,30,0.5,invDraft.stepUp,'draft','stepUp')}</div><div class="grid grid-2">${invSlider('iv-l','One-time lump sum (₹)','money',0,10000000,10000,invDraft.lump,'draft','lump')}${invSlider('iv-r','Expected return (% a year)','pct',0,30,0.5,invDraft.ret,'draft','ret')}</div><div class="grid grid-2">${invSlider('iv-y','Years','years',1,40,1,invDraft.years,'draft','years')}${invSlider('iv-i','Inflation (% a year)','pct',0,12,0.5,invDraft.infl,'draft','infl')}</div><div id="inv-growth-out" aria-live="polite">${invGrowthHtml()}</div></div></section><section class="section panel"><div class="panel-header"><h2>Work backwards from a goal</h2><small>what it takes to reach an amount</small></div><div class="loan-calc">${invGoalForm()}<div id="inv-goal-out" aria-live="polite">${invGoalHtml()}</div></div></section><section class="section panel"><div class="quiet">Estimates only. Returns are not guaranteed, market values can fall, and tax on gains is not included. Check your own plan before you invest.</div></section></div>`;
+}
 function viewLoans(){
   const all=state.loans||[];
   const loans=all.filter(l=>l.status!=='Closed');
   const closed=all.filter(l=>l.status==='Closed');
-  return `<div class="page"><div class="eyebrow">Money</div><div class="h1">Loans</div><div class="lead">See what each loan really costs, when it ends, and what prepaying or closing it would save. Enter balances as of today.</div><section class="section panel"><div class="panel-header"><h2>Your loans</h2><button class="btn mini primary" onclick="openModal(loanModal)">+ Add loan</button></div>${loans.length?`<div class="list">${loans.map(loanCardHtml).join('')}</div>`:'<div class="empty"><strong>No open loans.</strong>Add one to see its EMI, total interest and payoff date.</div>'}${closed.length?`<div class="quiet" style="margin-top:12px">Closed: ${closed.map(l=>`${esc(l.name)} on ${dateShort(l.closedOn)}`).join(' · ')}</div>`:''}</section>${loanOverviewHtml(loans)}<section class="section panel"><div class="panel-header"><h2>Loan calculator</h2><small>nothing is saved</small></div><div class="loan-calc">${loanCalcForm()}<div id="loan-calc-out" aria-live="polite">${loanCalcResult()}</div></div></section>${loanSettingsHtml()}<section class="section panel"><div class="quiet">Estimates from the numbers you enter. Lenders may round or charge fees differently, so check your loan statement before you decide.</div></section></div>`;
+  return `<div class="page"><div class="eyebrow">Money</div><div class="h1">Loans</div><div class="lead">See what each loan really costs, when it ends, and what prepaying or closing it would save. Enter balances as of today.</div><div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" onclick="openBestOption()">Find my best option</button><button class="btn" type="button" onclick="setNav('invest')">Invest planner</button></div><section class="section panel"><div class="panel-header"><h2>Your loans</h2><button class="btn mini primary" onclick="openModal(loanModal)">+ Add loan</button></div>${loans.length?`<div class="list">${loans.map(loanCardHtml).join('')}</div>`:'<div class="empty"><strong>No open loans.</strong>Add one to see its EMI, total interest and payoff date.</div>'}${closed.length?`<div class="quiet" style="margin-top:12px">Closed: ${closed.map(l=>`${esc(l.name)} on ${dateShort(l.closedOn)}`).join(' · ')}</div>`:''}</section>${loanOverviewHtml(loans)}<section class="section panel"><div class="panel-header"><h2>Loan calculator</h2><small>nothing is saved</small></div><div class="loan-calc">${loanCalcForm()}<div id="loan-calc-out" aria-live="polite">${loanCalcResult()}</div>${loanStartCmpBlock()}</div></section>${loanSettingsHtml()}<section class="section panel"><div class="quiet">Estimates from the numbers you enter. Lenders may round or charge fees differently, so check your loan statement before you decide.</div></section></div>`;
 }
 function openLoanSchedule(id){
   const l=findLoan(id);if(!l)return;
   const s=LoanMath.summarize(l);
   if(s.neverRepays){toast('This EMI never clears the loan. Edit the loan first.');return}
   const yrs=LoanMath.yearly(s.rows);
-  openDrawer(`<div class="eyebrow">Loan schedule</div><h2 style="margin:4px 0">${esc(l.name)}</h2><div class="quiet">EMI ${fmtMoneyOrDash(s.emi)} · ${s.truncated?'not cleared within 50 years':fmtTenure(s.months)+' to repay'}</div>${s.truncated?'':loanChartSvg(s.rows,l.principal,s.totalInterest)+yearlyBarsHtml(yrs)}<div class="table-wrap" style="margin-top:14px"><table class="table loan-sim"><thead><tr><th>Year</th><th>Paid</th><th>Interest</th><th>Principal</th><th>Left</th></tr></thead><tbody>${yrs.map(y=>`<tr><td>${y.year}</td><td>${loanMoney(y.payment)}</td><td>${loanMoney(y.interest)}</td><td>${loanMoney(y.principal)}</td><td>${loanMoney(y.balance)}</td></tr>`).join('')}</tbody></table></div><div class="row-actions" style="margin-top:14px"><button class="btn" onclick="closeDrawer()">Close</button></div>`);
+  openDrawer(`<div class="eyebrow">Loan schedule</div><h2 style="margin:4px 0">${esc(l.name)}</h2><div class="quiet">EMI ${fmtMoneyOrDash(s.emi)} · ${s.truncated?'not cleared within 50 years':fmtTenure(s.months)+' to repay'}</div>${s.truncated?'':loanChartSvg(s.rows,l.principal,s.totalInterest,l.asOf||null)+yearlyBarsHtml(yrs)}<div class="table-wrap" style="margin-top:14px"><table class="table loan-sim"><thead><tr><th>Year</th><th>Paid</th><th>Interest</th><th>Principal</th><th>Left</th></tr></thead><tbody>${yrs.map(y=>`<tr><td>${y.year}</td><td>${loanMoney(y.payment)}</td><td>${loanMoney(y.interest)}</td><td>${loanMoney(y.principal)}</td><td>${loanMoney(y.balance)}</td></tr>`).join('')}</tbody></table></div><div class="row-actions" style="margin-top:14px"><button class="btn" onclick="closeDrawer()">Close</button></div>`);
 }
 /* Prepayment and closure simulator */
 function prepaySim(l){
@@ -6090,7 +6394,7 @@ function deleteLoan(id){
   state.loans=(state.loans||[]).filter(x=>x.id!==id);
   persist();closeModal();render();
 }
-function viewMoney(){const income=Number(state.settings.incomeBaseline??120000),spent=state.transactions.reduce((a,t)=>a+t.amount,0);return `<div class="page"><div class="eyebrow">Money</div><div class="h1">Where do I stand?</div><div class="lead">Calm, data-forward financial awareness. Budget is intention, decision is anticipated choice, transaction is reality.</div><div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="setNav('loans')">Loans calculator</button><button class="btn" onclick="openShopping()">Shopping list · ${state.wishlist.filter(w=>!w.bought).length} to buy</button></div><section class="section grid grid-3"><div class="panel metric"><div class="label">Income</div><div class="value">${state.settings.hideAmounts?'••••':money(income)}</div><div class="trend">monthly income baseline · <button class="btn mini" onclick="editIncomeBaseline()">Edit baseline</button></div></div><div class="panel metric"><div class="label">Spent</div><div class="value">${state.settings.hideAmounts?'••••':money(spent)}</div><div class="trend">recorded transactions</div></div><div class="panel metric"><div class="label">Room / pressure</div><div class="value">${facts().budgetPressure.length} signals</div><div class="trend">review configured limits</div></div></section>${moneyAnalysis()}<section class="section grid grid-2"><div class="panel"><div class="panel-header"><h2>Budgets</h2><button class="btn mini" onclick="addBudget()">+ Category</button></div>${budgetRows()}</div><div class="panel"><div class="panel-header"><h2>Decisions</h2><small>anticipated → actual</small></div>${state.decisions.map(d=>`<div class="row"><div class="row-main"><div class="row-title">${esc(d.title)}</div><div class="row-meta">Projected ${money(d.projected)} · Actual ${money(d.actual)}${d.review?` · ${esc(d.review.outcome)}`:''}${d.review?.lesson?` — ${esc(d.review.lesson)}`:''}${decisionReviewDue(d)?' · review due':''}</div></div>${decisionReviewDue(d)?`<button class="btn mini primary" onclick="openDecisionReview(${jarg(d.id)})">Review</button>`:''}<button class="btn mini ${d.status==='Reconciled'?'':'primary'}" onclick="${d.status==='Reconciled'?'toast(\'Already reconciled\')':`openDecision(${jarg(d.id)})`}">${d.status==='Reconciled'?'Reconciled':'Reconcile'}</button></div>`).join('')}</div></section><section class="section panel" aria-labelledby="wishlist-title"><div class="panel-header"><h2 id="wishlist-title">Things to buy</h2><button class="btn mini" onclick="openModal(wishlistModal)">+ Item</button></div>${wishlistRows()}</section><section class="section panel"><div class="panel-header" style="flex-wrap:wrap;gap:10px"><h2 style="margin:0">Transactions</h2><div class="row-actions" style="flex-wrap:wrap"><button class="btn mini" onclick="openModal(expenseModal)">+ Expense</button><button class="btn mini ghost" onclick="resetAllExpenses()">Reset expenses</button></div></div><div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>What</th><th>Category</th><th>Amount</th></tr></thead><tbody>${state.transactions.map(t=>`<tr><td>${dateShort(t.date)}</td><td>${esc(t.title)}</td><td>${esc(t.category)}</td><td class="pill-value">${state.settings.hideAmounts?'••••':money(t.amount)}</td></tr>`).join('')}</tbody></table></div></section></div>`}
+function viewMoney(){const income=Number(state.settings.incomeBaseline??120000),spent=state.transactions.reduce((a,t)=>a+t.amount,0);return `<div class="page"><div class="eyebrow">Money</div><div class="h1">Where do I stand?</div><div class="lead">Calm, data-forward financial awareness. Budget is intention, decision is anticipated choice, transaction is reality.</div><div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="setNav('loans')">Loans calculator</button><button class="btn" onclick="setNav('invest')">Invest planner</button><button class="btn" onclick="openShopping()">Shopping list · ${state.wishlist.filter(w=>!w.bought).length} to buy</button></div><section class="section grid grid-3"><div class="panel metric"><div class="label">Income</div><div class="value">${state.settings.hideAmounts?'••••':money(income)}</div><div class="trend">monthly income baseline · <button class="btn mini" onclick="editIncomeBaseline()">Edit baseline</button></div></div><div class="panel metric"><div class="label">Spent</div><div class="value">${state.settings.hideAmounts?'••••':money(spent)}</div><div class="trend">recorded transactions</div></div><div class="panel metric"><div class="label">Room / pressure</div><div class="value">${facts().budgetPressure.length} signals</div><div class="trend">review configured limits</div></div></section>${moneyAnalysis()}<section class="section grid grid-2"><div class="panel"><div class="panel-header"><h2>Budgets</h2><button class="btn mini" onclick="addBudget()">+ Category</button></div>${budgetRows()}</div><div class="panel"><div class="panel-header"><h2>Decisions</h2><small>anticipated → actual</small></div>${state.decisions.map(d=>`<div class="row"><div class="row-main"><div class="row-title">${esc(d.title)}</div><div class="row-meta">Projected ${money(d.projected)} · Actual ${money(d.actual)}${d.review?` · ${esc(d.review.outcome)}`:''}${d.review?.lesson?` — ${esc(d.review.lesson)}`:''}${decisionReviewDue(d)?' · review due':''}</div></div>${decisionReviewDue(d)?`<button class="btn mini primary" onclick="openDecisionReview(${jarg(d.id)})">Review</button>`:''}<button class="btn mini ${d.status==='Reconciled'?'':'primary'}" onclick="${d.status==='Reconciled'?'toast(\'Already reconciled\')':`openDecision(${jarg(d.id)})`}">${d.status==='Reconciled'?'Reconciled':'Reconcile'}</button></div>`).join('')}</div></section><section class="section panel" aria-labelledby="wishlist-title"><div class="panel-header"><h2 id="wishlist-title">Things to buy</h2><button class="btn mini" onclick="openModal(wishlistModal)">+ Item</button></div>${wishlistRows()}</section><section class="section panel"><div class="panel-header" style="flex-wrap:wrap;gap:10px"><h2 style="margin:0">Transactions</h2><div class="row-actions" style="flex-wrap:wrap"><button class="btn mini" onclick="openModal(expenseModal)">+ Expense</button><button class="btn mini ghost" onclick="resetAllExpenses()">Reset expenses</button></div></div><div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>What</th><th>Category</th><th>Amount</th></tr></thead><tbody>${state.transactions.map(t=>`<tr><td>${dateShort(t.date)}</td><td>${esc(t.title)}</td><td>${esc(t.category)}</td><td class="pill-value">${state.settings.hideAmounts?'••••':money(t.amount)}</td></tr>`).join('')}</tbody></table></div></section></div>`}
 // ---- Journal: one page per day, swipe to turn ----
 var JOURNAL_MOODS=['Rough','Low','Okay','Good','Great'];
 var JOURNAL_FIELDS=[['highlight','Best part of today','What stood out?'],['grateful','Three things I am grateful for','One per line'],['learned','What I learned','Any insight, fact or lesson'],['challenge','What was hard','It is fine to write it down'],['tomorrow','One thing for tomorrow','Keep it small'],['free','Anything else','Free writing']];
@@ -7687,7 +7991,7 @@ function viewStudy(){
   setTimeout(function(){ location.replace('study.html'); }, 0);
   return '<div class="page"><div class="lead">Opening Study &amp; research…</div></div>';
 }
-function workspaceTiles(){return [['dog','Dog training','Care, training, health'],['music','Music','MP3s played in place, stats']]}function viewDog(){if(!window.DogCompanion)return '<div class="page"><div class="lead">The dog training module did not load.</div></div>';try{return window.DogCompanion.view()}catch(e){console.error('dog view failed',e);return '<div class="page"><div class="eyebrow">Dog training</div><div class="h1">This page could not be shown.</div><div class="lead">Switch to Existing setup in Settings, or reload the page. Details are in the browser console.</div></div>'}}function initDogCompanion(){if(window.DogCompanion)window.DogCompanion.init({getState:()=>state,commit:()=>{persist();render()},refresh:()=>render(),toast:toast,isActive:()=>true,openModal:openModal,closeModal:closeModal})}function render(){if(isMinimalMode()){renderMinimal();return}if(rollBudgetCycles())persist();applyTypographyAndTimezone();applyTheme();saveAppearanceSnapshot();const n=nav();const y=lastRoute===n?window.scrollY:0;let c='';if(n==='today')c=viewToday();else if(n==='work')c=viewWork();else if(n==='focus')c=viewFocus();else if(n==='plan')c=viewPlan();else if(n==='more')c=moreIndex();else if(n==='goals')c=viewGoals();else if(n==='life')c=viewLife();else if(n==='money')c=viewMoney();else if(n==='loans')c=viewLoans();else if(n==='music')c=(typeof window.viewMusic==='function'?window.viewMusic():'<div class="page"><div class="lead">Music did not load.</div></div>');else if(n==='journal')c=viewJournal();else if(n==='memory')c=viewMemory();else if(n==='progress')c=viewProgress();else if(n==='rules')c=viewRules();else if(n==='vault')c=viewVault();else if(n==='calendar')c=viewCalendar();else if(n==='reminders')c=viewReminders();else if(n==='timer')c=viewTimer();else if(n==='convert')c=viewConvert();else if(n==='prompts')c=viewPrompts();else if(n==='dog')c=viewDog();else if(n==='study')c=viewStudy();else if(n==='diet')c=(window.DietModule?window.DietModule.view():'<div class="page"><div class="lead">Diet did not load.</div></div>');else if(n==='split'||n.startsWith('split/'))c=splitViewRoute(n);else if(n==='settings')c=viewSettings();else if(n==='legal')c=viewLegal();else c=viewToday();document.getElementById('app').innerHTML=!betaAck()?betaScreen():state.vault.locked?lockScreen():renderShell(c);bindDelegatedInteractions();if(!state.focus.active)document.title='AstralSurge OS';lastRoute=n;window.scrollTo(0,y);tickClock();if(document.querySelectorAll)document.querySelectorAll('.heat-wrap').forEach(e=>e.scrollLeft=e.scrollWidth);if(timerHandle)clearInterval(timerHandle);if(state.focus.active)timerHandle=setInterval(tick,1000);refreshStorageHealth()}
+function workspaceTiles(){return [['dog','Dog training','Care, training, health'],['music','Music','MP3s played in place, stats']]}function viewDog(){if(!window.DogCompanion)return '<div class="page"><div class="lead">The dog training module did not load.</div></div>';try{return window.DogCompanion.view()}catch(e){console.error('dog view failed',e);return '<div class="page"><div class="eyebrow">Dog training</div><div class="h1">This page could not be shown.</div><div class="lead">Switch to Existing setup in Settings, or reload the page. Details are in the browser console.</div></div>'}}function initDogCompanion(){if(window.DogCompanion)window.DogCompanion.init({getState:()=>state,commit:()=>{persist();render()},refresh:()=>render(),toast:toast,isActive:()=>true,openModal:openModal,closeModal:closeModal})}function render(){if(isMinimalMode()){renderMinimal();return}if(rollBudgetCycles())persist();applyTypographyAndTimezone();applyTheme();saveAppearanceSnapshot();const n=nav();const y=lastRoute===n?window.scrollY:0;let c='';if(n==='today')c=viewToday();else if(n==='work')c=viewWork();else if(n==='focus')c=viewFocus();else if(n==='plan')c=viewPlan();else if(n==='more')c=moreIndex();else if(n==='goals')c=viewGoals();else if(n==='life')c=viewLife();else if(n==='money')c=viewMoney();else if(n==='loans')c=viewLoans();else if(n==='invest')c=viewInvest();else if(n==='music')c=(typeof window.viewMusic==='function'?window.viewMusic():'<div class="page"><div class="lead">Music did not load.</div></div>');else if(n==='journal')c=viewJournal();else if(n==='memory')c=viewMemory();else if(n==='progress')c=viewProgress();else if(n==='rules')c=viewRules();else if(n==='vault')c=viewVault();else if(n==='calendar')c=viewCalendar();else if(n==='reminders')c=viewReminders();else if(n==='timer')c=viewTimer();else if(n==='convert')c=viewConvert();else if(n==='prompts')c=viewPrompts();else if(n==='dog')c=viewDog();else if(n==='study')c=viewStudy();else if(n==='diet')c=(window.DietModule?window.DietModule.view():'<div class="page"><div class="lead">Diet did not load.</div></div>');else if(n==='split'||n.startsWith('split/'))c=splitViewRoute(n);else if(n==='settings')c=viewSettings();else if(n==='legal')c=viewLegal();else c=viewToday();document.getElementById('app').innerHTML=!betaAck()?betaScreen():state.vault.locked?lockScreen():renderShell(c);bindDelegatedInteractions();if(!state.focus.active)document.title='AstralSurge OS';lastRoute=n;window.scrollTo(0,y);tickClock();if(document.querySelectorAll)document.querySelectorAll('.heat-wrap').forEach(e=>e.scrollLeft=e.scrollWidth);if(timerHandle)clearInterval(timerHandle);if(state.focus.active)timerHandle=setInterval(tick,1000);refreshStorageHealth()}
 
 
 // Preserve legacy restore UI but support encrypted backups.
@@ -7710,7 +8014,7 @@ Object.assign(window,{startFreeFocus,startFocusOverlayDrag,nudgeFocusOverlayKey,
   recommendation,actionForRec,completeTask,startFocus,scheduleTask,stopFocus,resumeFocus,pauseFocus,tick,renderFocusTimerOnly,
   openModal,closeModal,openDrawer,closeDrawer,taskModal,saveTask,clearPlan,noteModal,saveNote,expenseModal,saveExpense,wishlistModal,saveWishlistItem,toggleWishlistBought,deleteWishlistItem,decisionModal,openDecision,reconcile,
   createGoalModal,saveGoal,globalCreate,inspect,viewToday,viewWork,viewFocus,viewPlan,viewGoals,executeStep,viewLife,toggleHabit,
-  logWorkout,viewMoney,viewLoans,loanModal,saveLoan,deleteLoan,openLoanSchedule,loanCalcRead,findLoan,openPrepay,prepayRead,applyPrepay,saveLoanSettings,viewMemory,convertNote,vaultDrawer,viewVault,toggleLock,backupWorkspace,createCheckpoint,compareCheckpoint,
+  logWorkout,viewMoney,viewLoans,openBestOption,bestOptionSubmit,investFromBestOption,invInput,invSolveSet,loanStartCmpRead,viewInvest,loanModal,saveLoan,deleteLoan,openLoanSchedule,loanCalcRead,findLoan,openPrepay,prepayRead,applyPrepay,saveLoanSettings,viewMemory,convertNote,vaultDrawer,viewVault,toggleLock,backupWorkspace,createCheckpoint,compareCheckpoint,
   fileRestore,shiftCalendar,resetCalendar,viewProgress,viewRules,viewSettings,downloadState,viewLegal,viewCalendar,viewReminders,viewTimer,startStandaloneTimer,
   stopStandalone,resetStandaloneTimer,setStandaloneMinutes,copyTodaySummary,snoozeReminderTomorrow,exportTasksIcs,viewConvert,setConvert,setConvertValue,swapConvert,viewPrompts,generatePrompt,copyPrompt,openDecisionReview,saveDecisionReview,repeatLastWorkout,startStopwatch,pauseStopwatch,lapStopwatch,resetStopwatch,editIncomeBaseline,renameBudget,removeBudget,editItem,addHabit,renameHabit,removeHabit,delWorkout,renameWorkout,renameGoal,removeGoal,setAccent,setWall,pickWall,setAmbientEffect,setAmbientStrength,setAmbientOpacity,showImg,hideImg,pickImgs,dropImgs,rmImg,addSub,toggleSub,editSub,delSub,addItem,toggleItem,delItem,addBudget,setPassphrase,unlockVault,restoreCheckpoint,acceptBeta,showBeta,setFocusLen,toggleFocusPause,resetFocusTimer,toggleFocusMusic,hideFocusOverlay,openMinimalFocus,deleteTask,deleteNote,editNote,doneStep,executeStep,removeBlock,restorePreview,applyRestore,openSlot,dropBlocks,fmtClock,recommendationRaw,search,globalSearch,drawSearchResults,searchOpen,navItems,renderShell,moreIndex,render,bootAstral,exportRecoveryNoImages,morningWizard,saveMorningWizard,weeklyReviewModal,saveReview,addReminder,addQuickReminder,saveReminder,editReminder,snoozeReminder,doneReminder,deleteReminder,requestNotifications,installPWA,setPassphrase,unlockVault,toggleLock,recoveryImport,backupWorkspace,encryptedBackup,editWorkout,saveWorkout,workoutModal,logWorkout,viewLife,viewProgress,viewVault,viewReminders,viewSettings,viewDog,setScreenDensity});
 
