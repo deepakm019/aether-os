@@ -45,6 +45,8 @@ def test_in_app_habit_reminder_shows_a_toast(app_server):
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
         page, errors = _open(browser, app_server)
+        page.evaluate("() => { const el=document.getElementById('toast');el.classList.remove('show');el.textContent=''; }")
+        page.wait_for_timeout(50)
         page.evaluate("() => habitAlertFire('2 habits still to do', 'Read 20 pages · Stretch', 'test-key')")
         page.wait_for_timeout(300)
         toast = page.locator("#toast").text_content()
@@ -76,7 +78,7 @@ def test_reminder_fires_in_the_window_and_not_outside_it(app_server):
         assert "still to do" not in (page.locator("#toast").text_content() or "")
         # 09:05 is inside the first slot: the pending habits are announced once.
         page.clock.set_fixed_time(datetime.datetime(2026, 12, 10, 9, 5, tzinfo=datetime.timezone.utc))
-        page.evaluate("() => habitReminderCheck()")
+        page.evaluate("() => { const el=document.getElementById('toast');el.classList.remove('show');el.textContent=''; habitReminderCheck(); }")
         page.wait_for_timeout(200)
         first = page.locator("#toast").text_content() or ""
         assert "still to do" in first, first
