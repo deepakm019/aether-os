@@ -99,7 +99,7 @@ with sync_playwright() as p:
     ctx,pg=new_app(b)
     nav(pg,"settings")
     with pg.expect_download() as dl:
-        pg.get_by_role("button",name="Export",exact=True).first.click()
+        pg.get_by_role("button",name="Back up",exact=True).first.click()
     plain=os.path.join(OUT,"plain.json"); open(plain,"w").write(open(dl.value.path()).read())
     ctx.close()
     ctx,pg=new_app(b)

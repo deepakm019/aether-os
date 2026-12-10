@@ -84,7 +84,7 @@ with sync_playwright() as p:
     acknowledge(page)
     nav(page, "settings")
     with page.expect_download() as dl:
-        page.get_by_role("button", name="Export", exact=True).first.click()
+        page.get_by_role("button", name="Back up", exact=True).first.click()
     backup_a = read_json(dl.value)
     backup_path = os.path.join(OUT, "backup_a.json")
     with open(backup_path, "w", encoding="utf-8") as f:
@@ -217,7 +217,7 @@ with sync_playwright() as p:
     check("G4 correct passphrase unlocks", page.get_by_text("Finish proposal").count() >= 1)
     nav(page, "settings")
     with page.expect_download() as dl:
-        page.get_by_role("button", name="Export", exact=True).first.click()
+        page.get_by_role("button", name="Back up", exact=True).first.click()
     enc_text = open(dl.value.path(), encoding="utf-8").read()
     enc_path = os.path.join(OUT, "encrypted.asbackup"); open(enc_path, "w", encoding="utf-8").write(enc_text)
     check("G5 encrypted export is an envelope", json.loads(enc_text).get("type") == "ASOS-ENC-1")
