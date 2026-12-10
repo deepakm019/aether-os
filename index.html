@@ -1797,6 +1797,53 @@ html[data-theme="light"] .row-title{color:#0f1216;font-weight:700}
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
+<script id="habit-reminders">
+/* Habit reminder rules. Pure functions, no DOM or storage. tests/unit/habit-reminders.test.js reads this block. */
+(function (root) {
+  'use strict';
+  var WINDOW_START = 8, WINDOW_END = 21, EVERY_HOURS = 3;
+  var DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  function dateOf(key) { return new Date(key + 'T12:00:00'); }
+  function keyOf(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  // Monday of the week containing the given day.
+  function weekStart(key) {
+    var d = dateOf(key), dow = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - dow);
+    return keyOf(d);
+  }
+  // Done for this period? Daily: today. Weekly: any day this week. Monthly and yearly: any day this month or year.
+  function periodDone(h, log, today) {
+    var days = Object.keys(log || {}).filter(function (k) { return log[k]; });
+    if (h.frequency === 'weekly') { var s = weekStart(today); return days.some(function (d) { return d >= s && d <= today; }); }
+    if (h.frequency === 'monthly') { return days.some(function (d) { return d.slice(0, 7) === today.slice(0, 7); }); }
+    if (h.frequency === 'yearly') { return days.some(function (d) { return d.slice(0, 4) === today.slice(0, 4); }); }
+    return !!(log && log[today]);
+  }
+  // Is today one of the days this habit is expected? Weekly and monthly habits can have a day; otherwise any day.
+  function dueToday(h, today) {
+    var d = dateOf(today), has = h.onDay != null && h.onDay !== '';
+    if (h.frequency === 'weekly' && has) return DAYS[d.getDay()] === String(h.onDay).toLowerCase();
+    if (h.frequency === 'monthly' && has) return d.getDate() === Number(h.onDay);
+    return true;
+  }
+  function pendingFor(habits, logs, today) {
+    return (habits || []).filter(function (h) {
+      return h && dueToday(h, today) && !periodDone(h, (logs || {})[h.id], today);
+    });
+  }
+  // Reminder slot for an hour of the day: 8-10 is 0, 11-13 is 1, and so on. Null outside the window.
+  function slotFor(hour) {
+    if (hour < WINDOW_START || hour >= WINDOW_END) return null;
+    return Math.floor((hour - WINDOW_START) / EVERY_HOURS);
+  }
+  root.HabitReminders = {
+    WINDOW_START: WINDOW_START, WINDOW_END: WINDOW_END, EVERY_HOURS: EVERY_HOURS, DAYS: DAYS,
+    weekStart: weekStart, periodDone: periodDone, dueToday: dueToday, pendingFor: pendingFor, slotFor: slotFor
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
 <script id="dog-companion">
 /* AstralSurge OS: dog training companion.
    Pure logic first (testable in Node, see tests/unit), then a small renderer and one delegated click handler.
@@ -5297,8 +5344,15 @@ function newBudgetModal(){return `<div class="modal-inner"><div class="split"><d
 function saveNewBudget(e){e.preventDefault();const f=new FormData(e.target),name=String(f.get('name')||'').trim().slice(0,60),limit=Number(f.get('limit'));if(!name)return toast('Name the category first');if(state.budgets.some(x=>x.name.toLowerCase()===name.toLowerCase()))return toast('A category with that name already exists');if(!(limit>0))return toast('Enter a valid limit');state.budgets.push({id:uid('b'),name,limit,spent:0,items:[]});persist();closeModal();render()}
 function resetBudgetSpend(bid){const b=budgetOf(bid);if(!b)return;if(!confirm(`Reset spending for "${b.name}"? Its recorded transactions are removed and paid one-time items become unpaid. The limit and line items stay.`))return;state.transactions=state.transactions.filter(t=>t.category!==b.name);b.spent=0;(b.items||[]).forEach(i=>{if(i.done){i.done=false;i.txId=null}});bpMode={mode:null,itemId:null};afterBudgetChange(bid);toast('Spending reset for '+b.name)}
 function resetAllExpenses(){if(!state.transactions.length&&!state.budgets.some(b=>b.spent>0))return toast('Nothing to reset');if(!confirm('Reset all expenses? This clears every recorded transaction and sets each category back to zero spent. Limits, line items and recurring schedules stay.'))return;state.transactions=[];state.budgets.forEach(b=>{b.spent=0;(b.items||[]).forEach(i=>{if(i.done){i.done=false;i.txId=null}})});persist();render();toast('All expenses reset')}
-function addHabit(){const t=(prompt('New habit')||'').trim();if(!t)return;const frequency=(prompt('Frequency: daily, weekly, monthly, or yearly','daily')||'daily').trim().toLowerCase();if(!['daily','weekly','monthly','yearly'].includes(frequency))return toast('Choose daily, weekly, monthly, or yearly');const h={id:uid('h'),title:t,frequency,done:false,streak:0};state.habits.push(h);state.habitLog[h.id]={};persist();render()}
-function renameHabit(id){const h=state.habits.find(x=>x.id===id);if(!h)return;const t=prompt('Rename habit',h.title);if(t===null)return;const title=t.trim();if(!title)return;const freq=prompt('Frequency: daily, weekly, monthly, or yearly',h.frequency||'daily');if(freq===null)return;const frequency=freq.trim().toLowerCase();if(!['daily','weekly','monthly','yearly'].includes(frequency))return toast('Choose daily, weekly, monthly, or yearly');h.title=title;h.frequency=frequency;persist();render()}
+function askHabitDay(frequency){
+ if(frequency!=='weekly'&&frequency!=='monthly')return null;
+ const v=(prompt(frequency==='weekly'?'Which day? Monday to Sunday. Leave empty for any day this week.':'Which day of the month, 1 to 31? Leave empty for any day.','')||'').trim().toLowerCase();
+ if(!v)return null;
+ if(frequency==='weekly'){const i=HabitReminders.DAYS.findIndex(d=>v.length>=3&&d.startsWith(v.slice(0,3)));if(i<0){toast('Use a day name, for example Tuesday');return null}return HabitReminders.DAYS[i]}
+ const n=parseInt(v,10);if(!(n>=1&&n<=31)){toast('Use a day from 1 to 31');return null}return n;
+}
+function addHabit(){const t=(prompt('New habit')||'').trim();if(!t)return;const frequency=(prompt('Frequency: daily, weekly, monthly, or yearly','daily')||'daily').trim().toLowerCase();if(!['daily','weekly','monthly','yearly'].includes(frequency))return toast('Choose daily, weekly, monthly, or yearly');const h={id:uid('h'),title:t,frequency,onDay:askHabitDay(frequency),done:false,streak:0};state.habits.push(h);state.habitLog[h.id]={};persist();render()}
+function renameHabit(id){const h=state.habits.find(x=>x.id===id);if(!h)return;const t=prompt('Rename habit',h.title);if(t===null)return;const title=t.trim();if(!title)return;const freq=prompt('Frequency: daily, weekly, monthly, or yearly',h.frequency||'daily');if(freq===null)return;const frequency=freq.trim().toLowerCase();if(!['daily','weekly','monthly','yearly'].includes(frequency))return toast('Choose daily, weekly, monthly, or yearly');h.title=title;h.frequency=frequency;h.onDay=askHabitDay(frequency);persist();render()}
 function removeHabit(id){const h=state.habits.find(x=>x.id===id);if(!h||!confirm('Delete "'+h.title+'" and its history?'))return;state.habits=state.habits.filter(x=>x.id!==id);delete state.habitLog[id];persist();render()}
 function renameGoal(id){const g=state.goals.find(x=>x.id===id);if(!g)return;const t=(prompt('Rename goal',g.title)||'').trim();if(t){g.title=t;persist();render()}}
 function removeGoal(id){const g=state.goals.find(x=>x.id===id);if(!g||!confirm('Delete goal "'+g.title+'"? Linked tasks are kept.'))return;state.goals=state.goals.filter(x=>x.id!==id);state.tasks.forEach(t=>{if(t.goalId===id)t.goalId=null});persist();render()}
@@ -5858,6 +5912,27 @@ function planAlertCheck(){
  }
 }
 setInterval(planAlertCheck,15000);
+const habitAlerted=new Set();
+function habitRemindersOn(){return state.settings?.habitReminders!=='Off'}
+function habitChime(){if(state.settings?.habitSound==='Off')return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const c=new AC(),t0=c.currentTime;[880,1320].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain(),st=t0+i*0.22;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,st);g.gain.exponentialRampToValueAtTime(0.18,st+0.02);g.gain.exponentialRampToValueAtTime(0.0001,st+0.2);o.connect(g);g.connect(c.destination);o.start(st);o.stop(st+0.22)});setTimeout(()=>{try{c.close()}catch(e){}},1200)}catch(e){}}
+function habitAlertFire(title,body,key){if(!document.hidden){toast(title+' · '+body);habitChime();return}if(notificationReady()&&Notification.permission==='granted')planNotify(title,body,'astralsurge-habit-'+key,'#/life')}
+function habitReminderCheck(){
+ if(!habitRemindersOn()||isMinimalMode()||window.__minimalSwitching||state.vault?.locked||window.__asosReadOnly)return;
+ const now=new Date(),slot=HabitReminders.slotFor(now.getHours());
+ if(slot===null)return;
+ const day=isoDate(now),key=day+'-'+slot;
+ if(habitAlerted.has(key))return;
+ let last=null;try{last=localStorage.getItem('asos-habit-slot')}catch(e){}
+ habitAlerted.add(key);
+ if(last===key)return;
+ try{localStorage.setItem('asos-habit-slot',key)}catch(e){}
+ const pending=HabitReminders.pendingFor(state.habits,state.habitLog,day);
+ if(!pending.length)return;
+ const title=`${pending.length} habit${pending.length===1?'':'s'} still to do`;
+ const body=pending.slice(0,5).map(h=>h.title||'Untitled habit').join(' · ')+(pending.length>5?` · +${pending.length-5} more`:'');
+ habitAlertFire(title,body,key);
+}
+setInterval(habitReminderCheck,60000);setTimeout(habitReminderCheck,4000);
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const h=e.data&&e.data.hash;if(typeof h==='string'&&/^#\/[a-z-]+$/.test(h))location.hash=h});
 Object.assign(window,{planGoToDay,viewPlan,openPlanAdd,planAddMenu,planShiftDay,planGoToday,planToggleDone,planMoveUnfinished,planNudge,openBlockEditor,planDraftSubAdd,planDraftSubDone,planDraftSubText,planDraftSubDelete,saveBlockDraft,removeBlockFromEditor,openLinkedTask,openCalendarAdd,saveCalendarEvent,planReadjust,planAutoPlan,planSubToTask,planAlertCheck,planOrderSet});
 function planOrderSet(v){window.planAutoOrder=v==='due'?'due':'priority'}
@@ -6690,7 +6765,7 @@ function legalSummaryModal(){openModal(()=>`<div class="modal-inner"><div class=
 function betaScreen(){const rows=[['Local-first processing','Workspace content is processed in this browser. In this build, the main workspace is stored in browser IndexedDB first; the installed/PWA shell may also use browser cache storage.'],['Hosting & technical logs','This is a static client, not a cloud workspace. The hosting provider may still process technical access information such as IP logs under its own policies.'],['Security & encryption limits','Optional encrypted-vault mode is for stored-data protection. It cannot guarantee protection from a compromised device, browser profile, extension, malware, keylogger, or an unlocked session.'],['Backups & data loss','IndexedDB storage is compressed and designed to handle larger workspaces than localStorage. Browser storage can still be cleared, evicted, corrupted, quota-limited, or affected by software changes. Keep an export for anything you cannot recreate.'],['No professional or emergency use','The app is a personal productivity/tracking utility, not medical, financial, legal, security, records-management, or emergency advice or services.'],['Notifications are best-effort','Browser and operating-system suspension can delay or prevent background notification checks.']];return `<div class="page" style="max-width:900px;padding-top:6vh"><div class="eyebrow">First launch · legal acknowledgement</div><div class="h1" style="margin-top:8px">Before you use AstralSurge OS.</div><div class="lead">Please review the Privacy Notice and Terms before choosing a workspace. AstralSurge OS is a local-first static application: the operator does not provide a cloud workspace for your data, but browser, device, network, and hosting layers remain outside the app's control.</div><section class="section panel pad legal-section"><div class="legal-kicker">Required acknowledgement · 7 October 2026</div><h2 style="font-size:20px">Privacy, terms & risk acknowledgement</h2><p>I have read and understood the <button type="button" class="btn mini ghost" onclick="legalSummaryModal()" style="padding:2px 5px;min-height:26px;vertical-align:middle">Privacy Notice & Terms</button>. I understand that workspace data is stored locally in my browser, that technical data may still be processed by hosting/network/browser providers, that I am responsible for backups and protecting my device, and that the app is not guaranteed to be error-free, secure, continuously available, or suitable for professional or high-stakes decisions.</p><p>I understand and accept the applicable disclaimers and limitations of liability to the maximum extent permitted by law. Nothing in these terms removes rights or liabilities that cannot legally be excluded or limited.</p><label class="check" style="align-items:flex-start;margin-top:2px"><input id="beta-ack" type="checkbox" onchange="toggleBetaContinue(this.checked)" style="margin-top:2px"><span>I confirm that I have read, understood, and agree to the Privacy Notice & Terms for my use of this app.</span></label></section><section class="section grid grid-2"><div class="panel pad"><span class="chip accent">DEMO</span><h2 style="font-size:24px;margin:9px 0">Explore the system</h2><p class="muted-line">Starts with realistic tasks, budgets, habits, workouts, planner blocks and activity history.</p><div class="actions"><button id="beta-demo" class="btn primary" disabled onclick="acceptBeta()">Continue with demo</button></div></div><div class="panel pad"><span class="chip good">NEW</span><h2 style="font-size:24px;margin:9px 0">Start a new workspace</h2><p class="muted-line">Starts empty. Your data stays in this browser until you choose to export or back it up.</p><div class="actions"><button id="beta-new" class="btn" disabled onclick="startFreshWorkspace()">Start new workspace</button></div></div></section><details class="section panel" style="padding:16px"><summary style="cursor:pointer;font-weight:700">What this means in practice</summary><div class="list" style="margin-top:10px">${rows.map(r=>`<div class="row" style="padding:12px 0"><div class="row-main" style="white-space:normal"><div class="row-title" style="white-space:normal">${esc(r[0])}</div><div class="row-meta">${esc(r[1])}</div></div></div>`).join('')}</div></details></div>`}
 function freshWorkspace(){return {mode:'private',vault:{locked:false,encryptionEnabled:false,recoveryAvailable:true,lastBackup:null,lastCheckpoint:null},tasks:[],planner:[],habits:[],workouts:[],budgets:[],transactions:[],notes:[],goals:[],stories:[],decisions:[],wishlist:[],activities:[],groups:[],focus:{active:false,paused:false,taskId:null,seconds:1500,initial:1500,category:'Deep Work',startedAt:null},activity:{},habitLog:{},xp:0,level:1,streak:0,settings:{suggestions:'On',density:'Normal',hideAmounts:false,theme:'Dark',ambientEffect:'Stars',ambientStrength:45,ambientOpacity:18,focusSound:'Off',focusSoundVolume:10},dismissed:{},events:[],morningCheckins:{},dailyPlans:{},badges:[],weeklyReviews:{},reminders:[],journal:{}}}
 function timeZoneOptions(){const zones=['UTC','Asia/Kolkata','Asia/Dubai','Asia/Singapore','Asia/Bangkok','Asia/Hong_Kong','Asia/Tokyo','Asia/Seoul','Asia/Jakarta','Asia/Kathmandu','Europe/London','Europe/Paris','Europe/Berlin','Europe/Moscow','Africa/Johannesburg','America/New_York','America/Chicago','America/Denver','America/Los_Angeles','America/Toronto','America/Vancouver','America/Sao_Paulo','Australia/Perth','Australia/Sydney','Pacific/Auckland'];const current=state.settings?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';if(!zones.includes(current))zones.unshift(current);return zones.map(z=>`<option value="${esc(z)}" ${z===current?'selected':''}>${esc(z.replace(/_/g,' '))}</option>`).join('')}
-function setSetting(key,value){if(key==='displayName'){state.settings.displayName=String(value??'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,40);persist();render();return}const allowed={autoSort:['On','Off'],suggestions:['On','Reduced','Off'],density:['Minimal','Normal'],theme:themeChoices(),font:FONT_OPTIONS.map(x=>x[0])};if(key==='timezone'){try{new Intl.DateTimeFormat('en',{timeZone:value})}catch(e){return}}else if(!allowed[key]||!allowed[key].includes(value))return;state.settings[key]=value;persist();applyTypographyAndTimezone();render()}
+function setSetting(key,value){if(key==='displayName'){state.settings.displayName=String(value??'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,40);persist();render();return}const allowed={autoSort:['On','Off'],habitReminders:['On','Off'],habitSound:['On','Off'],suggestions:['On','Reduced','Off'],density:['Minimal','Normal'],theme:themeChoices(),font:FONT_OPTIONS.map(x=>x[0])};if(key==='timezone'){try{new Intl.DateTimeFormat('en',{timeZone:value})}catch(e){return}}else if(!allowed[key]||!allowed[key].includes(value))return;state.settings[key]=value;persist();applyTypographyAndTimezone();render()}
 function applyTypographyAndTimezone(){const root=document.documentElement;root.dataset.font=state.settings?.font||'system';root.dataset.timezone=state.settings?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';applyScreenDensity()}
 function appDateTime(value,options={}){return new Date(value).toLocaleString('en-IN',{timeZone:state.settings?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',...options})}
 function toggleHideAmounts(){state.settings.hideAmounts=!state.settings.hideAmounts;persist();render()}
@@ -7415,6 +7490,8 @@ ${appearancePanel()}
 <section class="section panel" id="set-tasks"><div class="panel-header"><h2>Tasks</h2><small>how the list and suggestions behave</small></div>
 ${settingRow('Auto-sort tasks','Open tasks by urgency, importance, priority and due date. Completed tasks show the most recent first.',sel('Auto-sort tasks','setSetting(\'autoSort\',this.value)',[['On','On'],['Off','Off']],st.autoSort==='Off'?'Off':'On'))}
 ${settingRow('Suggestions','Control how many recommendations appear.',sel('Suggestions','setSetting(\'suggestions\',this.value)',[['On','On'],['Reduced','Reduced'],['Off','Off']],st.suggestions||'On'))}
+${settingRow('Habit reminders','Every 3 hours from 8 am to 9 pm while a habit is still to do. Weekly and monthly habits appear on their day.',sel('Habit reminders',"setSetting('habitReminders',this.value)",[['On','On'],['Off','Off']],st.habitReminders==='Off'?'Off':'On'))}
+${settingRow('Reminder sound','Plays a short chime when a reminder appears while the app is open. System notifications use your device sound.',sel('Reminder sound',"setSetting('habitSound',this.value)",[['On','On'],['Off','Off']],st.habitSound==='Off'?'Off':'On'))}
 </section>
 <section class="section panel" id="set-device"><div class="panel-header"><h2>Device</h2><small>this browser or phone</small></div>
 ${settingRow('Install app','Add AstralSurge OS to your phone or home screen with a Quick Capture shortcut.',`<button class="btn mini ${__installPrompt?'primary':''}" onclick="installPWA()">${isInstalled()?'Installed':'Install'}</button>`)}
@@ -8075,7 +8152,7 @@ Object.assign(window,{startFreeFocus,startFocusOverlayDrag,nudgeFocusOverlayKey,
   recommendation,actionForRec,completeTask,startFocus,nextTasks,nbaReason,scheduleTask,stopFocus,resumeFocus,pauseFocus,tick,renderFocusTimerOnly,
   openModal,closeModal,openDrawer,closeDrawer,taskModal,saveTask,clearPlan,noteModal,saveNote,expenseModal,saveExpense,wishlistModal,saveWishlistItem,toggleWishlistBought,deleteWishlistItem,decisionModal,openDecision,reconcile,
   createGoalModal,saveGoal,globalCreate,inspect,viewToday,viewWork,viewFocus,viewPlan,viewGoals,executeStep,viewLife,toggleHabit,
-  settingsJump,logWorkout,viewMoney,viewLoans,openBestOption,bestOptionSubmit,investFromBestOption,invInput,invSolveSet,loanStartCmpRead,viewInvest,loanModal,saveLoan,deleteLoan,openLoanSchedule,loanCalcRead,findLoan,openPrepay,prepayRead,applyPrepay,saveLoanSettings,viewMemory,convertNote,vaultDrawer,viewVault,toggleLock,backupWorkspace,createCheckpoint,compareCheckpoint,
+  settingsJump,habitAlertFire,habitReminderCheck,logWorkout,viewMoney,viewLoans,openBestOption,bestOptionSubmit,investFromBestOption,invInput,invSolveSet,loanStartCmpRead,viewInvest,loanModal,saveLoan,deleteLoan,openLoanSchedule,loanCalcRead,findLoan,openPrepay,prepayRead,applyPrepay,saveLoanSettings,viewMemory,convertNote,vaultDrawer,viewVault,toggleLock,backupWorkspace,createCheckpoint,compareCheckpoint,
   fileRestore,shiftCalendar,resetCalendar,viewProgress,viewRules,viewSettings,downloadState,viewLegal,viewCalendar,viewReminders,viewTimer,startStandaloneTimer,
   stopStandalone,resetStandaloneTimer,setStandaloneMinutes,copyTodaySummary,snoozeReminderTomorrow,exportTasksIcs,viewConvert,setConvert,setConvertValue,swapConvert,viewPrompts,generatePrompt,copyPrompt,openDecisionReview,saveDecisionReview,repeatLastWorkout,startStopwatch,pauseStopwatch,lapStopwatch,resetStopwatch,editIncomeBaseline,renameBudget,removeBudget,editItem,addHabit,renameHabit,removeHabit,delWorkout,renameWorkout,renameGoal,removeGoal,setAccent,setWall,pickWall,setAmbientEffect,setAmbientStrength,setAmbientOpacity,showImg,hideImg,pickImgs,dropImgs,rmImg,addSub,toggleSub,editSub,delSub,addItem,toggleItem,delItem,addBudget,setPassphrase,unlockVault,restoreCheckpoint,acceptBeta,showBeta,setFocusLen,toggleFocusPause,resetFocusTimer,toggleFocusMusic,hideFocusOverlay,openMinimalFocus,deleteTask,deleteNote,editNote,doneStep,executeStep,removeBlock,restorePreview,applyRestore,openSlot,dropBlocks,fmtClock,recommendationRaw,search,globalSearch,drawSearchResults,searchOpen,navItems,renderShell,moreIndex,render,bootAstral,exportRecoveryNoImages,morningWizard,saveMorningWizard,weeklyReviewModal,saveReview,addReminder,addQuickReminder,saveReminder,editReminder,snoozeReminder,doneReminder,deleteReminder,requestNotifications,installPWA,setPassphrase,unlockVault,toggleLock,recoveryImport,backupWorkspace,encryptedBackup,editWorkout,saveWorkout,workoutModal,logWorkout,viewLife,viewProgress,viewVault,viewReminders,viewSettings,viewDog,setScreenDensity});
 
