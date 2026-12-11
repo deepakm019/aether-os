@@ -76,21 +76,64 @@ def test_wins_improvements_and_actions_flow(app_server):
         browser.close()
 
 
-def test_new_retro_carries_over_open_actions(app_server):
+def test_new_review_carries_over_open_actions(app_server):
+    import datetime
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
-        page, errors = _open(browser, app_server)
+        ctx = browser.new_context(viewport={"width": 390, "height": 844}, timezone_id="UTC")
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("dialog", lambda d: d.accept("Review one") if d.type == "prompt" else d.accept())
+        page.clock.install(time=datetime.datetime(2026, 12, 11, 10, 0, tzinfo=datetime.timezone.utc))
+        page.goto(urllib.parse.urljoin(app_server, "index.html"), wait_until="load")
+        page.wait_for_selector("#app")
+        page.wait_for_timeout(300)
+        if page.locator("#beta-ack").count():
+            page.check("#beta-ack")
+            page.click("#beta-demo")
+            page.wait_for_timeout(300)
+        page.evaluate("() => setNav('retro')")
+        page.wait_for_timeout(300)
         page.get_by_role("button", name="+ New retro").first.click()
         page.wait_for_timeout(300)
         _add(page, "actions", "Write the release notes", horizon="short")
         _add(page, "actions", "Cut the 2.0 tag", horizon="long")
-        page.once("dialog", lambda d: d.accept("Sprint two"))
-        page.get_by_role("button", name="+ New retro").first.click()
+        # The 15th has a review now, so the next one is the 30th.
+        page.clock.set_fixed_time(datetime.datetime(2026, 12, 16, 10, 0, tzinfo=datetime.timezone.utc))
+        page.evaluate("() => render()")
         page.wait_for_timeout(300)
-        # The carry-over confirm comes next and is accepted by the default handler.
+        page.get_by_role("button", name="+ New retro").first.click()
         page.wait_for_timeout(300)
         assert page.locator(".retro-actions .retro-item").count() == 2
         assert page.locator(".retro-picker .chip").count() == 2
+        assert page.locator(".retro-head small", has_text="Started 16 Dec").count() == 1
+        assert not errors, errors
+        browser.close()
+
+
+def test_review_reminders_appear_on_the_15th_and_30th(app_server):
+    import datetime
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        ctx = browser.new_context(viewport={"width": 390, "height": 844}, timezone_id="UTC")
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("dialog", lambda d: d.accept())
+        page.clock.install(time=datetime.datetime(2026, 12, 11, 10, 0, tzinfo=datetime.timezone.utc))
+        page.goto(urllib.parse.urljoin(app_server, "index.html"), wait_until="load")
+        page.wait_for_selector("#app")
+        page.wait_for_timeout(300)
+        if page.locator("#beta-ack").count():
+            page.check("#beta-ack")
+            page.click("#beta-demo")
+            page.wait_for_timeout(300)
+        page.evaluate("() => checkReminders()")
+        page.evaluate("() => setNav('reminders')")
+        page.wait_for_timeout(300)
+        assert page.get_by_text("Life review due · 15 Dec").count() >= 1
+        assert page.get_by_text("Life review due · 30 Dec").count() >= 1
         assert not errors, errors
         browser.close()
 
@@ -118,6 +161,6 @@ def test_retro_can_be_renamed_and_shows_the_15_day_cycle(app_server):
         page.get_by_role("button", name="Rename").click()
         page.wait_for_timeout(300)
         assert page.locator(".retro-head h2", has_text="Life review · 1 to 15 Dec").count() == 1
-        assert page.get_by_text("Next 15 days (short term)").count() == 1
+        assert page.get_by_text("Before next review (short term)").count() == 1
         assert not errors, errors
         browser.close()

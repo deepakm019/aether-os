@@ -1878,11 +1878,11 @@ html[data-theme="light"] .row-title{color:#0f1216;font-weight:700}
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script id="retro-rules">
-/* Retro rules. Pure functions, no DOM or storage. tests/unit/retro-rules.test.js reads this block. */
+/* Retro rules. Pure functions, no DOM or storage. tests/unit/retro-rules.test.js reads this block.
+   Reviews fall on the 15th and the 30th of every month. A month with no 30th uses its last day. */
 (function (root) {
   'use strict';
-  var HORIZON_DAYS = { short: 15, long: 90 };
-  var CYCLE_DAYS = 15;
+  var HORIZON_DAYS = { long: 90 };
   var HORIZONS = ['short', 'long'];
 
   // Add days to a YYYY-MM-DD key, returning a YYYY-MM-DD key.
@@ -1891,13 +1891,50 @@ html[data-theme="light"] .row-title{color:#0f1216;font-weight:700}
     d.setUTCDate(d.getUTCDate() + days);
     return d.toISOString().slice(0, 10);
   }
-  // Due date for an action: short term is a week out, long term a quarter.
-  function dueFor(horizon, fromKey) {
-    return addDays(fromKey, HORIZON_DAYS[horizon] || HORIZON_DAYS.short);
+  // Last day of a month (m is 1 to 12).
+  function lastDayOf(y, m) {
+    return new Date(Date.UTC(y, m, 0)).getUTCDate();
+  }
+  // True on the 15th, and on the 30th (or the last day of a shorter month).
+  function isReviewDay(key) {
+    var y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)), d = Number(key.slice(8, 10));
+    return d === 15 || d === Math.min(30, lastDayOf(y, m));
+  }
+  // Review days from one key up to another, inclusive.
+  function reviewKeysBetween(fromKey, toKey) {
+    var out = [], k = fromKey;
+    for (var i = 0; i < 400 && k <= toKey; i++) {
+      if (isReviewDay(k)) out.push(k);
+      k = addDays(k, 1);
+    }
+    return out;
+  }
+  // The first review day on or after a key.
+  function nextReviewOnOrAfter(key) {
+    var k = key;
+    for (var i = 0; i < 62; i++) {
+      if (isReviewDay(k)) return k;
+      k = addDays(k, 1);
+    }
+    return null;
+  }
+  // The most recent review day on or before a key.
+  function latestReviewOnOrBefore(key) {
+    var k = key;
+    for (var i = 0; i < 62; i++) {
+      if (isReviewDay(k)) return k;
+      k = addDays(k, -1);
+    }
+    return null;
   }
   // Whole days from one key to another (negative when `to` is earlier).
   function daysBetween(from, to) {
     return Math.round((new Date(to + 'T12:00:00Z') - new Date(from + 'T12:00:00Z')) / 86400000);
+  }
+  // Short term actions are due at the next review day; long term ones a quarter out.
+  function dueFor(horizon, fromKey) {
+    if (horizon === 'long') return addDays(fromKey, HORIZON_DAYS.long);
+    return nextReviewOnOrAfter(addDays(fromKey, 1));
   }
   // An action is blocked while the action it depends on is still open.
   function blockerOf(item, items, isDone) {
@@ -1922,7 +1959,7 @@ html[data-theme="light"] .row-title{color:#0f1216;font-weight:700}
     s.pct = s.actions ? Math.round((s.done / s.actions) * 100) : 0;
     return s;
   }
-  // Open actions to carry into a new retro. Dependencies do not travel, because their targets are old items.
+  // Open actions to carry into a new review. Dependencies do not travel, because their targets are old items.
   function carryOver(items, isDone) {
     return items
       .filter(function (it) { return it.section === 'action' && !isDone(it); })
@@ -1935,8 +1972,10 @@ html[data-theme="light"] .row-title{color:#0f1216;font-weight:700}
     return out;
   }
   root.RetroRules = {
-    HORIZON_DAYS: HORIZON_DAYS, CYCLE_DAYS: CYCLE_DAYS, HORIZONS: HORIZONS,
-    addDays: addDays, dueFor: dueFor, daysBetween: daysBetween,
+    HORIZON_DAYS: HORIZON_DAYS, HORIZONS: HORIZONS,
+    addDays: addDays, lastDayOf: lastDayOf, isReviewDay: isReviewDay, reviewKeysBetween: reviewKeysBetween,
+    nextReviewOnOrAfter: nextReviewOnOrAfter, latestReviewOnOrBefore: latestReviewOnOrBefore,
+    daysBetween: daysBetween, dueFor: dueFor,
     blockerOf: blockerOf, summarize: summarize, carryOver: carryOver, actionGroups: actionGroups
   };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -7113,18 +7152,45 @@ function retroList(){if(!Array.isArray(state.retros))state.retros=[];return stat
 function retroCurrent(){const list=retroList();return list.find(r=>r.id===retroPick)||list[0]||null}
 function retroIsDone(it){const t=it.taskId&&taskById(it.taskId);return !!t&&t.status==='Completed'}
 function retroItem(id){const r=retroCurrent();return r?r.items.find(x=>x.id===id)||null:null}
+/* One reminder per review day at 09:00. It fires through the normal reminder notifications, and is marked done once that review exists. */
+function retroSyncReminders(){
+  if(!Array.isArray(state.reminders))return false;
+  const now=Date.now();let changed=false;
+  RetroRules.reviewKeysBetween(today,RetroRules.addDays(today,60)).forEach(key=>{
+    const existing=state.reminders.find(r=>r.retroDate===key);
+    if(retroList().some(r=>r.reviewDate===key)){
+      if(existing&&existing.status!=='done'){existing.status='done';existing.completedAt=now;changed=true}
+      return;
+    }
+    if(!existing){
+      state.reminders.push({id:uid('rem'),title:'Life review due · '+dateShort(key),note:'Open Life retro to review the last stretch and set the next actions.',dueAt:new Date(key+'T09:00').toISOString(),snoozedUntil:null,status:'scheduled',lastNotified:0,createdAt:now,retroDate:key});
+      changed=true;
+    }
+  });
+  return changed;
+}
 function retroPickTo(id){retroPick=id;render()}
 function addActionTask(r,it){const due=RetroRules.dueFor(it.horizon||'short',today);const task={id:uid('tsk'),title:it.text,desc:'Retro action · '+r.title,priority:'Medium',energy:'Focused',due,status:'To Do',important:false,urgent:false,timeSpent:0,tags:['retro'],scheduled:false,goalId:null,subtasks:[],retroId:r.id};state.tasks.unshift(task);it.taskId=task.id;it.due=due}
+function retroDueState(){
+  const list=retroList(),dueKey=RetroRules.latestReviewOnOrBefore(today),nextKey=RetroRules.nextReviewOnOrAfter(addDaysToday(1));
+  const done=!!dueKey&&list.some(x=>x.reviewDate===dueKey);
+  return {dueKey,nextKey,todayDue:!!dueKey&&dueKey===today&&!done,missed:list.length>0&&!!dueKey&&dueKey<today&&!done};
+}
+function addDaysToday(n){return RetroRules.addDays(today,n)}
 function retroCreate(){
-  const name=String(prompt('Name this review (for example: Life review · 1 to 15 Dec)','Life retro · '+dateShort(today))||'').trim();
+  const st=retroDueState();
+  const reviewDate=st.missed?st.dueKey:(RetroRules.nextReviewOnOrAfter(today)||today);
+  const same=retroList().find(x=>x.reviewDate===reviewDate);
+  if(same){retroPick=same.id;render();toast('The review for '+dateShort(reviewDate)+' is already open');return}
+  const name=String(prompt('Name this review','Life review · '+dateShort(reviewDate))||'').trim();
   if(!name)return;
   const prev=retroCurrent();
-  const r={id:uid('ret'),title:name.slice(0,80),date:today,createdAt:Date.now(),items:[]};
+  const r={id:uid('ret'),title:name.slice(0,80),date:today,reviewDate,createdAt:Date.now(),items:[]};
   if(prev){
     const open=RetroRules.carryOver(prev.items,retroIsDone);
     if(open.length&&confirm('Carry over '+open.length+' open action'+(open.length===1?'':'s')+' from "'+prev.title+'"?'))open.forEach(o=>{const it={id:uid('ri'),section:'action',text:o.text,horizon:o.horizon,risk:o.risk,mitigation:o.mitigation,dependsOn:null,taskId:null,due:null};addActionTask(r,it);r.items.push(it)});
   }
-  retroList().unshift(r);retroPick=r.id;persist();render();toast('Retro started');
+  retroList().unshift(r);retroPick=r.id;retroSyncReminders();persist();render();toast('Review started');
 }
 function retroAdd(e,section){
   e.preventDefault();
@@ -7184,16 +7250,17 @@ function retroDelete(){
 function retroCard(it,items){
   const done=retroIsDone(it),blocker=!done&&it.section==='action'?RetroRules.blockerOf(it,items,retroIsDone):null;
   const others=items.filter(x=>x.section==='action'&&x.id!==it.id);
-  return `<div class="retro-item${done?' is-done':''}${blocker?' is-blocked':''}"><button type="button" class="retro-check" role="checkbox" aria-checked="${done}" aria-label="${done?'Reopen':'Mark done'}: ${esc(it.text)}" onclick="retroToggle(${jarg(it.id)})">${done?'✓':''}</button><div class="retro-body"><div class="retro-text">${esc(it.text)}</div><div class="retro-meta">${it.horizon?`<span class="chip">${it.horizon==='long'?'This quarter':'Next 15 days'}</span>`:''}${it.due?`<span class="chip">Due ${esc(dateShort(it.due))}</span>`:''}${blocker?`<span class="chip warn">Waits on: ${esc(blocker.text)}</span>`:''}</div><details class="retro-more"><summary>Risk, mitigation and dependency</summary><label>Risk<input value="${esc(it.risk||'')}" maxlength="200" onchange="retroUpdate(${jarg(it.id)},'risk',this.value)"></label><label>Mitigation<input value="${esc(it.mitigation||'')}" maxlength="200" onchange="retroUpdate(${jarg(it.id)},'mitigation',this.value)"></label><label>Depends on<select onchange="retroUpdate(${jarg(it.id)},'dependsOn',this.value)"><option value="">Nothing</option>${others.map(o=>`<option value="${esc(o.id)}"${it.dependsOn===o.id?' selected':''}>${esc(o.text)}</option>`).join('')}</select></label><label>Horizon<select onchange="retroUpdate(${jarg(it.id)},'horizon',this.value)"><option value="short"${it.horizon!=='long'?' selected':''}>Next 15 days</option><option value="long"${it.horizon==='long'?' selected':''}>This quarter</option></select></label></details></div><button type="button" class="btn mini ghost" aria-label="Remove: ${esc(it.text)}" onclick="retroRemove(${jarg(it.id)})">×</button></div>`;
+  return `<div class="retro-item${done?' is-done':''}${blocker?' is-blocked':''}"><button type="button" class="retro-check" role="checkbox" aria-checked="${done}" aria-label="${done?'Reopen':'Mark done'}: ${esc(it.text)}" onclick="retroToggle(${jarg(it.id)})">${done?'✓':''}</button><div class="retro-body"><div class="retro-text">${esc(it.text)}</div><div class="retro-meta">${it.horizon?`<span class="chip">${it.horizon==='long'?'This quarter':'Before next review'}</span>`:''}${it.due?`<span class="chip">Due ${esc(dateShort(it.due))}</span>`:''}${blocker?`<span class="chip warn">Waits on: ${esc(blocker.text)}</span>`:''}</div><details class="retro-more"><summary>Risk, mitigation and dependency</summary><label>Risk<input value="${esc(it.risk||'')}" maxlength="200" onchange="retroUpdate(${jarg(it.id)},'risk',this.value)"></label><label>Mitigation<input value="${esc(it.mitigation||'')}" maxlength="200" onchange="retroUpdate(${jarg(it.id)},'mitigation',this.value)"></label><label>Depends on<select onchange="retroUpdate(${jarg(it.id)},'dependsOn',this.value)"><option value="">Nothing</option>${others.map(o=>`<option value="${esc(o.id)}"${it.dependsOn===o.id?' selected':''}>${esc(o.text)}</option>`).join('')}</select></label><label>Horizon<select onchange="retroUpdate(${jarg(it.id)},'horizon',this.value)"><option value="short"${it.horizon!=='long'?' selected':''}>Before next review</option><option value="long"${it.horizon==='long'?' selected':''}>This quarter</option></select></label></details></div><button type="button" class="btn mini ghost" aria-label="Remove: ${esc(it.text)}" onclick="retroRemove(${jarg(it.id)})">×</button></div>`;
 }
 function viewRetro(){
   const list=retroList(),r=retroCurrent();
-  const intro=`<div class="split"><div><div class="eyebrow">Retro</div><div class="h1">What is going well in life, and what to do next.</div><div class="lead">A life review every 15 days: what is going well, what to try next, and the actions behind it. Each action has a horizon, a risk, a mitigation and an optional dependency. Actions are tracked as tasks, but they stay out of your task lists.</div></div><div class="row-actions"><button class="btn primary" onclick="retroCreate()">+ New retro</button></div></div>`;
-  if(!r)return `<div class="page retro-page">${intro}<section class="section panel pad retro-empty"><div class="eyebrow">No review yet</div><h2>Start with one thing that went well.</h2><div class="lead">Five minutes is enough: wins first, then one or two improvements, then the actions for the next 15 days.</div><div><button class="btn primary" onclick="retroCreate()">Start a retro</button></div></section></div>`;
+  const intro=`<div class="split"><div><div class="eyebrow">Retro</div><div class="h1">What is going well in life, and what to do next.</div><div class="lead">A life review on the 15th and the 30th: what is going well, what to try next, and the actions behind it. Each action has a horizon, a risk, a mitigation and an optional dependency. Actions are tracked as tasks, but they stay out of your task lists.</div></div><div class="row-actions"><button class="btn primary" onclick="retroCreate()">+ New retro</button></div></div>`;
+  if(!r)return `<div class="page retro-page">${intro}<section class="section panel pad retro-empty"><div class="eyebrow">No review yet</div><h2>Start with one thing that went well.</h2><div class="lead">Five minutes is enough: wins first, then one or two improvements, then the actions before the next review.</div><div><button class="btn primary" onclick="retroCreate()">Start a retro</button></div></section></div>`;
   const s=RetroRules.summarize(r.items,retroIsDone,today);
-  const latest=list.reduce((m,x)=>Math.max(m,x.createdAt||0),0);
-  const days=latest?Math.floor((Date.now()-latest)/86400000):null;
-  const nudge=days!==null&&days>=RetroRules.CYCLE_DAYS?`<div class="retro-nudge">Your last review was ${days} days ago. Every 15 days keeps the actions moving.</div>`:'';
+  const st=retroDueState();
+  const nudge=st.todayDue?`<div class="retro-nudge">Today is a review day. <button type="button" class="btn mini primary" onclick="retroCreate()">Start today's review</button></div>`
+    :st.missed?`<div class="retro-nudge">The review for ${esc(dateShort(st.dueKey))} has not been started. <button type="button" class="btn mini primary" onclick="retroCreate()">Start it now</button></div>`
+    :`<div class="retro-nudge">Next review: ${esc(dateShort(st.nextKey))}. Reviews run on the 15th and the 30th.</div>`;
   const picker=`<div class="retro-picker">${list.map(x=>`<button type="button" class="chip${x.id===r.id?' accent':''}" onclick="retroPickTo(${jarg(x.id)})">${esc(x.title)}</button>`).join('')}<button type="button" class="btn mini ghost" onclick="retroRename()">Rename</button><button type="button" class="btn mini ghost" onclick="retroDelete()">Delete this retro</button></div>`;
   const stats=`<div class="retro-stats"><div><strong>${s.wins}</strong><span>going well</span></div><div><strong>${s.done}/${s.actions}</strong><span>actions done</span></div><div><strong>${s.overdue}</strong><span>overdue</span></div><div><strong>${s.blocked}</strong><span>waiting on another</span></div></div>`;
   const goodRows=r.items.filter(x=>x.section==='good').map(it=>`<div class="retro-item is-win"><span class="retro-check ok" aria-hidden="true">✓</span><div class="retro-body"><div class="retro-text">${esc(it.text)}</div></div><button type="button" class="btn mini ghost" aria-label="Remove: ${esc(it.text)}" onclick="retroRemove(${jarg(it.id)})">×</button></div>`).join('')||'<div class="quiet">Start with what worked. Even small wins count.</div>';
@@ -7202,10 +7269,10 @@ function viewRetro(){
   const grp=(h,label)=>`<div class="retro-group"><div class="eyebrow">${label}</div>${groups[h].map(it=>retroCard(it,r.items)).join('')||'<div class="quiet">Nothing here yet.</div>'}</div>`;
   const addGood=`<form class="retro-add" onsubmit="retroAdd(event,'good')"><input name="text" maxlength="200" placeholder="Something that went well" aria-label="Something that went well"><button class="btn mini primary" type="submit">Add</button></form>`;
   const addImprove=`<form class="retro-add" onsubmit="retroAdd(event,'improve')"><input name="text" maxlength="200" placeholder="One thing to try next time" aria-label="One thing to try next time"><button class="btn mini primary" type="submit">Add</button></form>`;
-  const addAction=`<form class="retro-add" onsubmit="retroAdd(event,'action')"><input name="text" maxlength="200" placeholder="An action to take" aria-label="An action to take"><select name="horizon" aria-label="Horizon"><option value="short">Next 15 days</option><option value="long">This quarter</option></select><button class="btn mini primary" type="submit">Add</button></form>`;
-  return `<div class="page retro-page">${intro}${picker}${nudge}<section class="section panel pad retro-head"><div class="panel-header"><div><h2>${esc(r.title)}</h2><small>${r.date?'Started '+esc(dateShort(r.date)):'Retro'}</small></div></div>${stats}<div class="bar retro-bar"><i style="width:${s.pct}%"></i></div></section><section class="section grid grid-3"><section class="panel retro-col retro-good"><div class="panel-header"><div><h2>Going well</h2><small>Keep doing these</small></div></div><div class="retro-list">${goodRows}</div>${addGood}</section><section class="panel retro-col retro-improve"><div class="panel-header"><div><h2>Could be better</h2><small>Next steps, not blame</small></div></div><div class="retro-list">${improveRows}</div>${addImprove}</section><section class="panel retro-col retro-actions"><div class="panel-header"><div><h2>Action items</h2><small>Done here earns +10 XP each</small></div></div><div class="retro-list">${grp('short','Next 15 days (short term)')}${grp('long','This quarter (long term)')}</div>${addAction}</section></section></div>`;
+  const addAction=`<form class="retro-add" onsubmit="retroAdd(event,'action')"><input name="text" maxlength="200" placeholder="An action to take" aria-label="An action to take"><select name="horizon" aria-label="Horizon"><option value="short">Before next review</option><option value="long">This quarter</option></select><button class="btn mini primary" type="submit">Add</button></form>`;
+  return `<div class="page retro-page">${intro}${picker}${nudge}<section class="section panel pad retro-head"><div class="panel-header"><div><h2>${esc(r.title)}</h2><small>${r.date?'Started '+esc(dateShort(r.date)):'Retro'}</small></div></div>${stats}<div class="bar retro-bar"><i style="width:${s.pct}%"></i></div></section><section class="section grid grid-3"><section class="panel retro-col retro-good"><div class="panel-header"><div><h2>Going well</h2><small>Keep doing these</small></div></div><div class="retro-list">${goodRows}</div>${addGood}</section><section class="panel retro-col retro-improve"><div class="panel-header"><div><h2>Could be better</h2><small>Next steps, not blame</small></div></div><div class="retro-list">${improveRows}</div>${addImprove}</section><section class="panel retro-col retro-actions"><div class="panel-header"><div><h2>Action items</h2><small>Done here earns +10 XP each</small></div></div><div class="retro-list">${grp('short','Before next review (short term)')}${grp('long','This quarter (long term)')}</div>${addAction}</section></section></div>`;
 }
-function moreIndex(){return `<div class="page"><div class="eyebrow">More</div><div class="h1">The rest, when you need it.</div><div class="lead">Secondary contexts keep the primary experience calm without removing any capability.</div><section class="section grid grid-3">${[...workspaceTiles(),['goals','Goals','Roadmaps & milestones'],['retro','Life retro','Wins and actions, every 15 days'],['life','Life','Fitness, habits, reminders'],['diet','Diet','Food notes, keyword search, portions'],['study','Study & research','Games and notes to learn from'],['money','Money','Budgets, decisions, reality'],['split','Split','Shared expenses & settle up'],['memory','Memory','Notes, history, recovery'],['journal','Journal','Daily pages and reflection'],['progress','Progress','XP, streaks, weekly review'],['rules','Agent activity','Suggestions & rule inspector'],['vault','Vault','Backup, checkpoints, restore'],['calendar','Calendar','Month view & aggregation'],['reminders','Reminders','Alarms & notifications'],['timer','Time tools','Countdown & stopwatch'],['convert','Converter','Length, weight, volume, speed, area, time, data, temperature'],['prompts','Prompt builder','Structured prompts from a short form'],['settings','Settings','Preferences & data controls'],['legal','Legal','Source-of-truth legal copy']].map(x=>`<button class="btn" style="text-align:left;min-height:106px" onclick="setNav('${x[0]}')"><b style="font-size:14px">${x[1]}</b><span class="muted-line" style="display:block;margin-top:7px">${x[2]}</span></button>`).join('')}</section><div class="footer-note">THE USER BRINGS INTENT · THE SYSTEM UNDERSTANDS CONTEXT · THE USER REMAINS IN CONTROL.</div></div>`}
+function moreIndex(){return `<div class="page"><div class="eyebrow">More</div><div class="h1">The rest, when you need it.</div><div class="lead">Secondary contexts keep the primary experience calm without removing any capability.</div><section class="section grid grid-3">${[...workspaceTiles(),['goals','Goals','Roadmaps & milestones'],['retro','Life retro','Wins and actions, on the 15th and 30th'],['life','Life','Fitness, habits, reminders'],['diet','Diet','Food notes, keyword search, portions'],['study','Study & research','Games and notes to learn from'],['money','Money','Budgets, decisions, reality'],['split','Split','Shared expenses & settle up'],['memory','Memory','Notes, history, recovery'],['journal','Journal','Daily pages and reflection'],['progress','Progress','XP, streaks, weekly review'],['rules','Agent activity','Suggestions & rule inspector'],['vault','Vault','Backup, checkpoints, restore'],['calendar','Calendar','Month view & aggregation'],['reminders','Reminders','Alarms & notifications'],['timer','Time tools','Countdown & stopwatch'],['convert','Converter','Length, weight, volume, speed, area, time, data, temperature'],['prompts','Prompt builder','Structured prompts from a short form'],['settings','Settings','Preferences & data controls'],['legal','Legal','Source-of-truth legal copy']].map(x=>`<button class="btn" style="text-align:left;min-height:106px" onclick="setNav('${x[0]}')"><b style="font-size:14px">${x[1]}</b><span class="muted-line" style="display:block;margin-top:7px">${x[2]}</span></button>`).join('')}</section><div class="footer-note">THE USER BRINGS INTENT · THE SYSTEM UNDERSTANDS CONTEXT · THE USER REMAINS IN CONTROL.</div></div>`}
 let lastRoute=null;
 window.addEventListener('paste',e=>{if(!document.getElementById('img-zone'))return;const f=[...(e.clipboardData?.items||[])].filter(i=>i.type.startsWith('image/')).map(i=>i.getAsFile());if(f.length){e.preventDefault();addImgFiles(f)}});window.addEventListener('hashchange',()=>{closeModal();closeDrawer();render()});window.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();globalSearch()}if(e.key==='Escape'){closeModal();closeDrawer()}if(e.key==='Tab'&&isModalOpen()){const m=document.getElementById('modal'),f=modalFocusables(m);if(!f.length){e.preventDefault();return}const first=f[0],last=f[f.length-1];if(e.shiftKey&&(document.activeElement===first||!m.contains(document.activeElement))){e.preventDefault();last.focus()}else if(!e.shiftKey&&(document.activeElement===last||!m.contains(document.activeElement))){e.preventDefault();first.focus()}}});syncInert();document.addEventListener('DOMContentLoaded',syncInert);
 
@@ -7452,7 +7519,7 @@ async function notifyReminder(r){
 }
 function reminderDueAt(r){return r.snoozedUntil||r.dueAt}
 function checkReminders(){
- if(isMinimalMode()||window.__minimalSwitching||state.vault?.locked)return;const nowMs=Date.now();let changed=false;
+ if(isMinimalMode()||window.__minimalSwitching||state.vault?.locked)return;const nowMs=Date.now();let changed=retroSyncReminders();
  state.reminders.forEach(r=>{if(r.status==='done')return;const due=new Date(reminderDueAt(r)).getTime();if(due<=nowMs&&(!r.lastNotified||nowMs-r.lastNotified>55*1000)){r.lastNotified=nowMs;r.status='due';changed=true;notifyReminder(r);toast(`Reminder due · ${r.title}`)}});if(changed)persist();
  const badge=state.reminders.filter(r=>r.status!=='done'&&new Date(reminderDueAt(r)).getTime()<=nowMs).length;document.documentElement.dataset.reminders=badge
 }
@@ -8366,7 +8433,7 @@ Object.assign(window,{startFreeFocus,startFocusOverlayDrag,nudgeFocusOverlayKey,
   recommendation,actionForRec,completeTask,startFocus,nextTasks,nbaReason,scheduleTask,stopFocus,resumeFocus,pauseFocus,tick,renderFocusTimerOnly,
   openModal,closeModal,openDrawer,closeDrawer,taskModal,saveTask,clearPlan,noteModal,saveNote,expenseModal,saveExpense,wishlistModal,saveWishlistItem,toggleWishlistBought,deleteWishlistItem,decisionModal,openDecision,reconcile,
   createGoalModal,saveGoal,globalCreate,inspect,viewToday,viewWork,viewFocus,viewPlan,viewGoals,executeStep,viewLife,toggleHabit,
-  retroCreate,retroPickTo,retroToggle,retroUpdate,retroRemove,retroPromote,retroAdd,retroDelete,retroRename,settingsJump,setWorkTab,taskPick,taskSelectAll,taskSelectNone,bulkSetDue,bulkClearDue,habitAlertFire,habitReminderCheck,logWorkout,viewMoney,viewLoans,openBestOption,bestOptionSubmit,investFromBestOption,invInput,invSolveSet,loanStartCmpRead,viewInvest,loanModal,saveLoan,deleteLoan,openLoanSchedule,loanCalcRead,findLoan,openPrepay,prepayRead,applyPrepay,saveLoanSettings,viewMemory,convertNote,vaultDrawer,viewVault,toggleLock,backupWorkspace,createCheckpoint,compareCheckpoint,
+  checkReminders,retroCreate,retroPickTo,retroToggle,retroUpdate,retroRemove,retroPromote,retroAdd,retroDelete,retroRename,settingsJump,setWorkTab,taskPick,taskSelectAll,taskSelectNone,bulkSetDue,bulkClearDue,habitAlertFire,habitReminderCheck,logWorkout,viewMoney,viewLoans,openBestOption,bestOptionSubmit,investFromBestOption,invInput,invSolveSet,loanStartCmpRead,viewInvest,loanModal,saveLoan,deleteLoan,openLoanSchedule,loanCalcRead,findLoan,openPrepay,prepayRead,applyPrepay,saveLoanSettings,viewMemory,convertNote,vaultDrawer,viewVault,toggleLock,backupWorkspace,createCheckpoint,compareCheckpoint,
   fileRestore,shiftCalendar,resetCalendar,viewProgress,viewRules,viewSettings,downloadState,viewLegal,viewCalendar,viewReminders,viewTimer,startStandaloneTimer,
   stopStandalone,resetStandaloneTimer,setStandaloneMinutes,copyTodaySummary,snoozeReminderTomorrow,exportTasksIcs,viewConvert,setConvert,setConvertValue,swapConvert,viewPrompts,generatePrompt,copyPrompt,openDecisionReview,saveDecisionReview,repeatLastWorkout,startStopwatch,pauseStopwatch,lapStopwatch,resetStopwatch,editIncomeBaseline,renameBudget,removeBudget,editItem,addHabit,renameHabit,removeHabit,delWorkout,renameWorkout,renameGoal,removeGoal,setAccent,setWall,pickWall,setAmbientEffect,setAmbientStrength,setAmbientOpacity,showImg,hideImg,pickImgs,dropImgs,rmImg,addSub,toggleSub,editSub,delSub,addItem,toggleItem,delItem,addBudget,setPassphrase,unlockVault,restoreCheckpoint,acceptBeta,showBeta,setFocusLen,toggleFocusPause,resetFocusTimer,toggleFocusMusic,hideFocusOverlay,openMinimalFocus,deleteTask,deleteNote,editNote,doneStep,executeStep,removeBlock,restorePreview,applyRestore,openSlot,dropBlocks,fmtClock,recommendationRaw,search,globalSearch,drawSearchResults,searchOpen,navItems,renderShell,moreIndex,render,bootAstral,exportRecoveryNoImages,morningWizard,saveMorningWizard,weeklyReviewModal,saveReview,addReminder,addQuickReminder,saveReminder,editReminder,snoozeReminder,doneReminder,deleteReminder,requestNotifications,installPWA,setPassphrase,unlockVault,toggleLock,recoveryImport,backupWorkspace,encryptedBackup,editWorkout,saveWorkout,workoutModal,logWorkout,viewLife,viewProgress,viewVault,viewReminders,viewSettings,viewDog,setScreenDensity});
 

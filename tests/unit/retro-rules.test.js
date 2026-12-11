@@ -16,10 +16,26 @@ const R = load();
 const doneIds = new Set();
 const isDone = (it) => doneIds.has(it.id);
 
-test('short term actions are due in the 15-day cycle, long term in a quarter', () => {
-  assert.equal(R.CYCLE_DAYS, 15);
-  assert.equal(R.dueFor('short', '2026-12-11'), '2026-12-26');
+test('reviews fall on the 15th and 30th, and short term actions wait for the next one', () => {
+  assert.equal(R.isReviewDay('2026-12-15'), true);
+  assert.equal(R.isReviewDay('2026-12-30'), true);
+  assert.equal(R.isReviewDay('2026-12-16'), false);
+  assert.equal(R.dueFor('short', '2026-12-11'), '2026-12-15');
+  assert.equal(R.dueFor('short', '2026-12-15'), '2026-12-30');
   assert.equal(R.dueFor('long', '2026-12-11'), '2027-03-11');
+});
+
+test('a month with no 30th reviews on its last day', () => {
+  assert.equal(R.isReviewDay('2027-02-28'), true);
+  assert.equal(R.isReviewDay('2027-02-27'), false);
+  assert.equal(R.isReviewDay('2027-04-30'), true);
+  assert.equal(R.isReviewDay('2027-04-29'), false);
+});
+
+test('next and latest review days around a date', () => {
+  assert.equal(R.nextReviewOnOrAfter('2026-12-16'), '2026-12-30');
+  assert.equal(R.latestReviewOnOrBefore('2026-12-16'), '2026-12-15');
+  assert.deepEqual(R.reviewKeysBetween('2026-12-11', '2026-12-31'), ['2026-12-15', '2026-12-30']);
 });
 
 test('dates roll over month and year boundaries', () => {
