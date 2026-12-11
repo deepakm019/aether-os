@@ -982,39 +982,57 @@ html .minimal-app .minimal-grip{background:none;border:0;box-shadow:none;padding
 html .minimal-app .minimal-grip:hover,html .minimal-app .minimal-grip:focus-visible{background:none}
 html .minimal-app .minimal-item .minimal-actions{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:baseline;gap:8px 14px;width:100%;min-width:0;max-width:100%}
 html .minimal-app .minimal-item .minimal-actions .btn{margin:0}
-.retro-page{--rg:#16a34a;--rg-soft:color-mix(in srgb,#22c55e 16%,transparent);--rg-line:color-mix(in srgb,#22c55e 42%,transparent)}
+.retro-page{--rg:#16a34a;--rg-soft:color-mix(in srgb,#22c55e 14%,transparent);--rg-line:color-mix(in srgb,#22c55e 36%,transparent);--rg-inset:24px}
+.retro-page .section{margin-top:16px}
 .retro-page .panel{border-color:var(--rg-line)}
-.retro-head{background-image:linear-gradient(135deg,var(--rg-soft),transparent 70%)}
-.retro-col h2{color:var(--rg)}
-.retro-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
-.retro-stats div{padding:10px 12px;border-radius:14px;background:var(--rg-soft);display:grid;gap:2px}
-.retro-stats strong{font-size:20px;color:var(--rg)}
+.retro-page .chip{min-height:0!important;display:inline-flex;align-items:center;padding:3px 9px;font-size:12px;line-height:18px;white-space:normal}
+.retro-page .btn.mini:not(.icon-btn){min-height:34px;padding:0 12px;font-size:13px;line-height:1;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.retro-nudge{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px 16px;border-radius:14px;background:var(--rg-soft);border:1px solid var(--rg-line);line-height:1.5}
+.retro-picker{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 0}
+.retro-picker .chip{cursor:pointer;background:transparent;color:inherit;border:1px solid var(--rg-line);font:inherit;font-size:13px;padding:5px 12px}
+.retro-picker .chip.accent{background:var(--rg-soft)}
+.retro-headbar{padding:20px var(--rg-inset) 16px;border-bottom:1px solid var(--rg-line)}
+.retro-headbar h2{margin:0;color:var(--rg)}
+.retro-headbar small{display:block;margin-top:4px;opacity:.75}
+.retro-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:16px var(--rg-inset) 0}
+.retro-stats>div{padding:12px 14px;border-radius:14px;background:var(--rg-soft);display:grid;gap:2px;min-width:0}
+.retro-stats strong{font-size:20px;line-height:1.2;color:var(--rg)}
 .retro-stats span{font-size:12px;opacity:.8}
+.retro-barwrap{padding:14px var(--rg-inset) 20px}
 .retro-bar i{background:linear-gradient(90deg,#22c55e,#14b8a6)}
-.retro-item{display:flex;gap:10px;align-items:flex-start;padding:10px 4px;border-bottom:1px solid var(--rg-line)}
-.retro-check{width:24px;height:24px;flex:none;border-radius:8px;border:2px solid var(--rg);background:transparent;color:#fff;cursor:pointer;display:grid;place-items:center;font-weight:700;padding:0}
+.retro-col{display:flex;flex-direction:column;min-width:0}
+/* Each column has its own colour; rows, checkboxes and forms inherit it from the column */
+.retro-good{--rg:#16a34a;--rg-soft:color-mix(in srgb,var(--rg) 14%,transparent);--rg-line:color-mix(in srgb,var(--rg) 36%,transparent)}
+.retro-improve{--rg:#facc15;--rg-soft:color-mix(in srgb,var(--rg) 14%,transparent);--rg-line:color-mix(in srgb,var(--rg) 40%,transparent)}
+.retro-actions{--rg:#f59e0b;--rg-soft:color-mix(in srgb,var(--rg) 14%,transparent);--rg-line:color-mix(in srgb,var(--rg) 40%,transparent)}
+.retro-col h2{margin:0;color:var(--rg)}
+.retro-col .panel-header{padding:16px var(--rg-inset)}
+.retro-col .panel-header small{display:block;margin-top:2px;opacity:.75}
+.retro-list{flex:1;padding:4px 0}
+.retro-list .quiet{padding:12px var(--rg-inset);line-height:1.5}
+.retro-group{padding:4px 0 8px}
+.retro-group>.eyebrow{padding:12px var(--rg-inset) 4px;color:var(--rg)}
+.retro-item{display:grid;grid-template-columns:22px minmax(0,1fr) 34px;gap:12px;align-items:start;padding:12px var(--rg-inset);border-top:1px solid var(--rg-line)}
+.retro-item:first-child{border-top:0}
+.retro-item>.btn.mini.ghost{width:34px;min-height:34px;padding:0}
+.retro-check{width:22px;height:22px;margin:0;border-radius:7px;border:2px solid var(--rg);background:transparent;color:#fff;cursor:pointer;display:grid;place-items:center;font-size:13px;font-weight:700;padding:0;line-height:1}
 .retro-check[aria-checked="true"]{background:var(--rg)}
-.retro-check.ok{border:none;background:var(--rg-soft);color:var(--rg);cursor:default}
-.retro-body{flex:1;min-width:0}
-.retro-text{overflow-wrap:anywhere}
+.retro-check.ok{border:0;background:var(--rg-soft);color:var(--rg);cursor:default}
+.retro-body{min-width:0}
+.retro-text{line-height:22px;overflow-wrap:anywhere}
 .retro-item.is-done .retro-text{text-decoration:line-through;opacity:.6}
 .retro-item.is-blocked .retro-check{border-style:dashed}
-.retro-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.retro-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .retro-meta .chip.warn{color:#f59e0b}
-.retro-more{margin-top:6px;font-size:13px}
-.retro-more summary{cursor:pointer;color:var(--rg)}
-.retro-more label{display:grid;gap:4px;margin-top:8px;font-size:12px}
-.retro-more input,.retro-more select,.retro-add input,.retro-add select{min-height:36px;border-radius:12px;padding:6px 10px;border:1px solid var(--rg-line);background:transparent;color:inherit;font:inherit}
-.retro-add{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-.retro-add input{flex:1;min-width:140px}
-.retro-group{margin-bottom:12px}
-.retro-list .quiet{padding:10px 4px}
-.retro-group .eyebrow{color:var(--rg)}
-.retro-nudge{padding:10px 14px;border-radius:14px;background:var(--rg-soft);margin-top:10px}
-.retro-picker{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
-.retro-picker .chip{cursor:pointer;border:1px solid var(--rg-line);background:transparent;color:inherit;font:inherit}
-.retro-picker .chip.accent{background:var(--rg-soft)}
-@media(max-width:700px){.retro-stats{grid-template-columns:repeat(2,1fr)}}
+.retro-more{margin-top:8px;font-size:13px}
+.retro-more summary{cursor:pointer;color:var(--rg);line-height:22px}
+.retro-more label{display:grid;gap:4px;margin-top:10px;font-size:12px;opacity:.9}
+.retro-more input,.retro-more select,.retro-add input,.retro-add select{box-sizing:border-box;height:40px;border-radius:12px;padding:0 12px;border:1px solid var(--rg-line);background:transparent;color:inherit;font:inherit;font-size:14px;min-width:0}
+.retro-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:12px var(--rg-inset) 20px;border-top:1px solid var(--rg-line)}
+.retro-add.with-select{grid-template-columns:minmax(120px,1fr) auto auto}.retro-add input{min-width:120px}.retro-add select{min-width:130px;max-width:150px;width:auto}
+.retro-add .btn.mini{height:40px;min-height:40px}
+@media(max-width:900px){.retro-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.retro-page{--rg-inset:16px}.retro-add.with-select{grid-template-columns:minmax(0,1fr) auto}.retro-add.with-select select{grid-column:1/-1;order:2}.retro-add.with-select .btn{order:1}}
 </style>
 <style id="checkin-css">
 .checkin-card .ck-buttons{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
@@ -7269,8 +7287,8 @@ function viewRetro(){
   const grp=(h,label)=>`<div class="retro-group"><div class="eyebrow">${label}</div>${groups[h].map(it=>retroCard(it,r.items)).join('')||'<div class="quiet">Nothing here yet.</div>'}</div>`;
   const addGood=`<form class="retro-add" onsubmit="retroAdd(event,'good')"><input name="text" maxlength="200" placeholder="Something that went well" aria-label="Something that went well"><button class="btn mini primary" type="submit">Add</button></form>`;
   const addImprove=`<form class="retro-add" onsubmit="retroAdd(event,'improve')"><input name="text" maxlength="200" placeholder="One thing to try next time" aria-label="One thing to try next time"><button class="btn mini primary" type="submit">Add</button></form>`;
-  const addAction=`<form class="retro-add" onsubmit="retroAdd(event,'action')"><input name="text" maxlength="200" placeholder="An action to take" aria-label="An action to take"><select name="horizon" aria-label="Horizon"><option value="short">Before next review</option><option value="long">This quarter</option></select><button class="btn mini primary" type="submit">Add</button></form>`;
-  return `<div class="page retro-page">${intro}${picker}${nudge}<section class="section panel pad retro-head"><div class="panel-header"><div><h2>${esc(r.title)}</h2><small>${r.date?'Started '+esc(dateShort(r.date)):'Retro'}</small></div></div>${stats}<div class="bar retro-bar"><i style="width:${s.pct}%"></i></div></section><section class="section grid grid-3"><section class="panel retro-col retro-good"><div class="panel-header"><div><h2>Going well</h2><small>Keep doing these</small></div></div><div class="retro-list">${goodRows}</div>${addGood}</section><section class="panel retro-col retro-improve"><div class="panel-header"><div><h2>Could be better</h2><small>Next steps, not blame</small></div></div><div class="retro-list">${improveRows}</div>${addImprove}</section><section class="panel retro-col retro-actions"><div class="panel-header"><div><h2>Action items</h2><small>Done here earns +10 XP each</small></div></div><div class="retro-list">${grp('short','Before next review (short term)')}${grp('long','This quarter (long term)')}</div>${addAction}</section></section></div>`;
+  const addAction=`<form class="retro-add with-select" onsubmit="retroAdd(event,'action')"><input name="text" maxlength="200" placeholder="An action to take" aria-label="An action to take"><select name="horizon" aria-label="Horizon"><option value="short">Before next review</option><option value="long">This quarter</option></select><button class="btn mini primary" type="submit">Add</button></form>`;
+  return `<div class="page retro-page">${intro}${picker}${nudge}<section class="section panel retro-head"><div class="retro-headbar"><h2>${esc(r.title)}</h2><small>${r.date?'Started '+esc(dateShort(r.date)):'Retro'}</small></div>${stats}<div class="retro-barwrap"><div class="bar retro-bar"><i style="width:${s.pct}%"></i></div></div></section><section class="section grid grid-3"><section class="panel retro-col retro-good"><div class="panel-header"><div><h2>Going well</h2><small>Keep doing these</small></div></div><div class="retro-list">${goodRows}</div>${addGood}</section><section class="panel retro-col retro-improve"><div class="panel-header"><div><h2>Could be better</h2><small>Next steps, not blame</small></div></div><div class="retro-list">${improveRows}</div>${addImprove}</section><section class="panel retro-col retro-actions"><div class="panel-header"><div><h2>Action items</h2><small>Done here earns +10 XP each</small></div></div><div class="retro-list">${grp('short','Before next review (short term)')}${grp('long','This quarter (long term)')}</div>${addAction}</section></section></div>`;
 }
 function moreIndex(){return `<div class="page"><div class="eyebrow">More</div><div class="h1">The rest, when you need it.</div><div class="lead">Secondary contexts keep the primary experience calm without removing any capability.</div><section class="section grid grid-3">${[...workspaceTiles(),['goals','Goals','Roadmaps & milestones'],['retro','Life retro','Wins and actions, on the 15th and 30th'],['life','Life','Fitness, habits, reminders'],['diet','Diet','Food notes, keyword search, portions'],['study','Study & research','Games and notes to learn from'],['money','Money','Budgets, decisions, reality'],['split','Split','Shared expenses & settle up'],['memory','Memory','Notes, history, recovery'],['journal','Journal','Daily pages and reflection'],['progress','Progress','XP, streaks, weekly review'],['rules','Agent activity','Suggestions & rule inspector'],['vault','Vault','Backup, checkpoints, restore'],['calendar','Calendar','Month view & aggregation'],['reminders','Reminders','Alarms & notifications'],['timer','Time tools','Countdown & stopwatch'],['convert','Converter','Length, weight, volume, speed, area, time, data, temperature'],['prompts','Prompt builder','Structured prompts from a short form'],['settings','Settings','Preferences & data controls'],['legal','Legal','Source-of-truth legal copy']].map(x=>`<button class="btn" style="text-align:left;min-height:106px" onclick="setNav('${x[0]}')"><b style="font-size:14px">${x[1]}</b><span class="muted-line" style="display:block;margin-top:7px">${x[2]}</span></button>`).join('')}</section><div class="footer-note">THE USER BRINGS INTENT · THE SYSTEM UNDERSTANDS CONTEXT · THE USER REMAINS IN CONTROL.</div></div>`}
 let lastRoute=null;
