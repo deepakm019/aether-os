@@ -64,6 +64,13 @@ def test_wins_improvements_and_actions_flow(app_server):
         page.wait_for_timeout(300)
         ship = _item(page, "Ship CSV export")
         assert ship.locator(".chip.warn", has_text="Waits on: Plan the sprint earlier").count() == 1
+        # Open short term actions show on the calendar on their due day.
+        # Short term actions also show on the calendar on their due day.
+        page.evaluate("() => setNav('calendar')")
+        page.wait_for_timeout(300)
+        assert page.get_by_text("retro action", exact=False).count() >= 1
+        page.evaluate("() => setNav('retro')")
+        page.wait_for_timeout(300)
         # Finishing the plan clears the wait and earns XP.
         _item(page, "Plan the sprint earlier").locator(".retro-check").click()
         page.wait_for_timeout(300)
