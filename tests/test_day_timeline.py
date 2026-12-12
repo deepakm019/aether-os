@@ -109,3 +109,19 @@ def test_weekly_review_and_retro_pick_up_the_timeline(app_server):
         assert page.locator(".retro-improve .retro-text", has_text="Plan an evening snack before 20:00").count() == 1
         assert not errors, errors
         browser.close()
+
+
+def test_weekly_review_shows_habits_per_day(app_server):
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, app_server, EVENING)
+        result = page.evaluate("() => { const d = habitDailyAverage('2026-12-07', '2026-12-12'); return d; }")
+        assert result["days"] == 6  # Monday 7 Dec to Saturday 12 Dec
+        assert abs(result["avg"] - result["hits"] / result["days"]) < 1e-9
+        page.evaluate("() => weeklyReviewModal()")
+        page.wait_for_timeout(300)
+        card = page.locator(".modal-inner .feature-card", has_text="Habits per day")
+        assert card.count() == 1
+        expected = f"{result['avg']:.1f}"
+        assert expected in card.inner_text()
+        assert not errors, errors
+        browser.close()
