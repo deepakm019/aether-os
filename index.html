@@ -1035,6 +1035,21 @@ html .minimal-app .minimal-item .minimal-actions .btn{margin:0}
 @media(max-width:620px){.retro-page{--rg-inset:16px}.retro-add.with-select{grid-template-columns:minmax(0,1fr) auto}.retro-add.with-select select{grid-column:1/-1;order:2}.retro-add.with-select .btn{order:1}}
 .mobile-nav button{position:relative}
 .mobile-nav .nav-badge{position:absolute;top:4px;left:calc(50% + 8px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#f59e0b;color:#17181a;font-style:normal;font-size:11px;font-weight:700;line-height:18px;text-align:center;box-sizing:border-box}
+.tl-panel{margin-top:16px}
+.tl-row{display:grid;grid-template-columns:56px minmax(0,1fr) 34px;gap:12px;align-items:start;padding:10px 24px;border-top:1px solid var(--line)}
+.tl-row:first-child{border-top:0}
+.tl-time{font-variant-numeric:tabular-nums;font-weight:600;line-height:24px}
+.tl-body{min-width:0}
+.tl-meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.tl-meta .chip.warn,.tl-sleep .chip.warn{color:#f59e0b}
+.tl-form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:12px 24px 18px}
+.tl-form label{display:grid;gap:4px;font-size:12px}
+.tl-form input{min-height:40px;border-radius:12px;padding:0 10px;background:transparent;color:inherit;border:1px solid var(--line);font:inherit;min-width:120px}
+.tl-form .btn{min-height:40px}
+.tl-grid label{min-width:120px}
+.tl-sleep{padding:0 24px}
+.tl-sug{margin:0;padding:0 24px 16px 40px;line-height:1.6}
+.tl-list{padding:4px 0}
 </style>
 <style id="checkin-css">
 .checkin-card .ck-buttons{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
@@ -1997,6 +2012,112 @@ html[data-theme="light"] .row-title{color:#0f1216;font-weight:700}
     nextReviewOnOrAfter: nextReviewOnOrAfter, latestReviewOnOrBefore: latestReviewOnOrBefore,
     daysBetween: daysBetween, dueFor: dueFor,
     blockerOf: blockerOf, summarize: summarize, carryOver: carryOver, actionGroups: actionGroups
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script id="timeline-rules">
+/* Day timeline rules. Pure functions, no DOM or storage. tests/unit/timeline-rules.test.js reads this block.
+   Meals and snacks should fall inside the meal window, work done outside work hours counts as indirect,
+   and each day has one sleep and one wake entry. Times are HH:MM strings. */
+(function (root) {
+  'use strict';
+  var DEFAULT_WINDOWS = { mealStart: '08:00', mealEnd: '20:00', workStart: '09:00', workEnd: '18:00', wakeTarget: '07:00', bedTarget: '23:00' };
+
+  function addDays(key, days) {
+    var d = new Date(key + 'T12:00:00Z');
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+  // Minutes after midnight for HH:MM, or null when the text is not a valid time.
+  function toMin(hhmm) {
+    var m = /^(\d{2}):(\d{2})$/.exec(String(hhmm || ''));
+    if (!m) return null;
+    var h = Number(m[1]), mi = Number(m[2]);
+    if (h > 23 || mi > 59) return null;
+    return h * 60 + mi;
+  }
+  // A bedtime before noon belongs to the night that started the day before, so it sorts after 23:59.
+  function nightMin(hhmm) {
+    var v = toMin(hhmm);
+    if (v === null) return null;
+    return v < 12 * 60 ? v + 1440 : v;
+  }
+  // [start, end) on the clock. Unset or invalid windows never flag anything.
+  function inWindow(hhmm, start, end) {
+    var v = toMin(hhmm), a = toMin(start), b = toMin(end);
+    if (v === null || a === null || b === null) return true;
+    return v >= a && v < b;
+  }
+  function windows(w) { return Object.assign({}, DEFAULT_WINDOWS, w || {}); }
+  // Flag for one entry: 'late' for meals and snacks, 'indirect' for work, or null.
+  function flagFor(kind, t, w) {
+    var x = windows(w);
+    if (kind === 'meal' || kind === 'snack') return inWindow(t, x.mealStart, x.mealEnd) ? null : 'late';
+    if (kind === 'work') return inWindow(t, x.workStart, x.workEnd) ? null : 'indirect';
+    return null;
+  }
+  // Flags for one night's sleep pair: 'late sleep' past the bedtime target, 'early wake' over an hour before the wake target.
+  function sleepFlags(sleep, w) {
+    var x = windows(w), out = [];
+    if (!sleep) return out;
+    var bed = nightMin(sleep.bed), target = nightMin(x.bedTarget);
+    if (bed !== null && target !== null && bed > target) out.push('late sleep');
+    var wake = toMin(sleep.wake), wt = toMin(x.wakeTarget);
+    if (wake !== null && wt !== null && wake < wt - 60) out.push('early wake');
+    return out;
+  }
+  // Minutes asleep for one pair, or null when the pair cannot be read or is longer than 20 hours.
+  function sleepMinutes(sleep) {
+    if (!sleep) return null;
+    var bed = nightMin(sleep.bed), wake = toMin(sleep.wake);
+    if (bed === null || wake === null) return null;
+    var wakeAt = wake <= 12 * 60 ? wake + 1440 : wake;
+    var d = wakeAt - bed;
+    return d > 0 && d <= 20 * 60 ? d : null;
+  }
+  // Totals over a list of dates. days is { 'YYYY-MM-DD': { entries: [...], sleep: {bed, wake} | null } }.
+  function summarize(days, dates, w) {
+    var x = windows(w);
+    var s = { lateFood: 0, indirect: 0, loggedDays: 0, daysWithFlags: 0, sleepNights: 0, avgSleep: null, lateSleepNights: 0, earlyWakeNights: 0 };
+    var sleepTotal = 0;
+    dates.forEach(function (d) {
+      var day = days && days[d];
+      if (!day) return;
+      var flagged = false;
+      var entries = day.entries || [];
+      if (entries.length || day.sleep) s.loggedDays++;
+      entries.forEach(function (e) {
+        var f = flagFor(e.kind, e.t, x);
+        if (f === 'late') s.lateFood++;
+        if (f === 'indirect') s.indirect++;
+        if (f) flagged = true;
+      });
+      if (day.sleep) {
+        var m = sleepMinutes(day.sleep);
+        if (m !== null) { s.sleepNights++; sleepTotal += m; }
+        var sf = sleepFlags(day.sleep, x);
+        if (sf.indexOf('late sleep') >= 0) { s.lateSleepNights++; flagged = true; }
+        if (sf.indexOf('early wake') >= 0) { s.earlyWakeNights++; flagged = true; }
+      }
+      if (flagged) s.daysWithFlags++;
+    });
+    s.avgSleep = s.sleepNights ? Math.round(sleepTotal / s.sleepNights) : null;
+    return s;
+  }
+  // Suggested review items from a summary. Each is { section: 'improve' | 'good', text }.
+  function suggestions(s) {
+    var out = [];
+    if (s.lateFood >= 3) out.push({ section: 'improve', text: 'Plan an evening snack before 20:00' });
+    if (s.indirect >= 3) out.push({ section: 'improve', text: 'Finish work by the work-hours end, and move late tasks to the next day' });
+    if (s.lateSleepNights >= 3) out.push({ section: 'improve', text: 'Start wind-down 30 minutes before the bedtime target' });
+    if (s.earlyWakeNights >= 3) out.push({ section: 'improve', text: 'Wake time is well before the target. Check that the target still fits' });
+    if (s.sleepNights >= 3 && s.avgSleep !== null && s.avgSleep >= 420) out.push({ section: 'good', text: 'Averaged 7 hours or more of sleep' });
+    if (s.loggedDays >= 3 && s.daysWithFlags === 0) out.push({ section: 'good', text: 'Kept meals, work and sleep inside their windows' });
+    return out;
+  }
+  root.TimelineRules = {
+    DEFAULT_WINDOWS: DEFAULT_WINDOWS, addDays: addDays, toMin: toMin, nightMin: nightMin, inWindow: inWindow,
+    flagFor: flagFor, sleepFlags: sleepFlags, sleepMinutes: sleepMinutes, summarize: summarize, suggestions: suggestions
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -5362,7 +5483,7 @@ function load(){return demoState()}
 const rnd=n=>{const x=Math.sin(n*12.9898)*43758.5453;return x-Math.floor(x)};
 function seedAct(){const o={};for(let i=0;i<365;i++){const r=rnd(i+7);if(r>=.22)o[addDays(-i)]=Math.ceil(r*5)}return o}
 function seedHab(p,seed,streak,doneToday){const o={},off=doneToday?0:1;for(let i=0;i<365;i++){if(i<off)continue;const k=i-off;let v=rnd(i+seed*1000)<p;if(k<streak)v=true;else if(k===streak)v=false;if(v)o[addDays(-i)]=1}return o}
-function migrate(s){s.searchUsage=normalizeSearchUsage(s.searchUsage);const goal0=s.goals?.[0]?.id||null;(s.tasks||[]).forEach(t=>{t.subtasks=Array.isArray(t.subtasks)?t.subtasks:[];if(t.goalId===undefined)t.goalId=goal0});(s.budgets||[]).forEach(b=>{b.items=Array.isArray(b.items)?b.items:[]});s.activity=(s.activity&&typeof s.activity==='object')?s.activity:{};s.checkins=Array.isArray(s.checkins)?s.checkins:[];s.checkinRules=(s.checkinRules&&typeof s.checkinRules==='object')?s.checkinRules:{};s.habitLog=(s.habitLog&&typeof s.habitLog==='object')?s.habitLog:{};(s.habits||[]).forEach(h=>{if(!s.habitLog[h.id])s.habitLog[h.id]=h.done?{[today]:1}:{}});s.retros=Array.isArray(s.retros)?s.retros:[];return s}
+function migrate(s){s.searchUsage=normalizeSearchUsage(s.searchUsage);const goal0=s.goals?.[0]?.id||null;(s.tasks||[]).forEach(t=>{t.subtasks=Array.isArray(t.subtasks)?t.subtasks:[];if(t.goalId===undefined)t.goalId=goal0});(s.budgets||[]).forEach(b=>{b.items=Array.isArray(b.items)?b.items:[]});s.activity=(s.activity&&typeof s.activity==='object')?s.activity:{};s.checkins=Array.isArray(s.checkins)?s.checkins:[];s.checkinRules=(s.checkinRules&&typeof s.checkinRules==='object')?s.checkinRules:{};s.habitLog=(s.habitLog&&typeof s.habitLog==='object')?s.habitLog:{};(s.habits||[]).forEach(h=>{if(!s.habitLog[h.id])s.habitLog[h.id]=h.done?{[today]:1}:{}});s.retros=Array.isArray(s.retros)?s.retros:[];s.dayLog=s.dayLog&&typeof s.dayLog==='object'?s.dayLog:{};s.dayWindows=Object.assign({mealStart:'08:00',mealEnd:'20:00',workStart:'09:00',workEnd:'18:00',wakeTarget:'07:00',bedTarget:'23:00'},s.dayWindows||{});return s}
 let state=demoState();let evSeen=state.events.length;
 /* v2 state normalizer is declared later in the same script */
 function toast(msg){const el=document.getElementById('toast');el.classList.remove('has-action');el.textContent=msg;el.classList.add('show');clearTimeout(window.__toast);window.__toast=setTimeout(()=>el.classList.remove('show'),1500)}
@@ -5730,7 +5851,7 @@ function quickCapture(e){
  window.__captureValues=null;
  openModal(captureCardModal,p);focusCaptureTitle();
 }
-function completeTask(id){const t=taskById(id);if(!t)return;t.status='Completed';t.completedAt=Date.now();spawnNextRecurrence(t);dropBlocks(t);if(state.focus.active&&state.focus.taskId===id)stopFocus();closeDrawer();state.events.push({type:'TASK_COMPLETED',entityId:id,at:Date.now()});state.xp+=20;celebrate();persist();render();toast('Done! +20 XP 🎉')}
+function completeTask(id){const t=taskById(id);if(!t)return;t.status='Completed';t.completedAt=Date.now();spawnNextRecurrence(t);dropBlocks(t);if(state.focus.active&&state.focus.taskId===id)stopFocus();closeDrawer();state.events.push({type:'TASK_COMPLETED',entityId:id,at:Date.now()});captureWork(t);state.xp+=20;celebrate();persist();render();toast('Done! +20 XP 🎉')}
 /* ===== Focus mode overlay: floating timer card with music toggle, shown outside the Focus page ===== */
 let __focusOverlayHidden=false;
 function focusMusicOn(){return state.settings.focusMusic!==false}
@@ -6937,7 +7058,7 @@ function setFocusSoundVolume(value){const n=Math.max(1,Math.min(25,Number(value)
 function toggleBetaContinue(checked){['beta-demo','beta-new'].forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=!checked})}
 function legalSummaryModal(){openModal(()=>`<div class="modal-inner"><div class="eyebrow">Privacy & terms</div><h2 id="modal-title">Before you begin</h2><p class="muted-line" style="margin-top:10px">AstralSurge OS is a local-first static app. The app code is not a cloud workspace, but hosting providers can process technical access data such as IP logs. Workspace data may include highly personal content, so use encrypted vault mode and maintain backups for information you cannot replace.</p><div class="section"><div class="notice-strip"><div><b>Core boundary</b><span>No promise is made that the app is error-free, unhackable, continuously available, or suitable for professional or high-stakes decisions. Mandatory legal rights remain unaffected.</span></div></div></div><div class="actions"><button class="btn" onclick="closeModal()">Close</button></div></div>`)}
 function betaScreen(){const rows=[['Local-first processing','Workspace content is processed in this browser. In this build, the main workspace is stored in browser IndexedDB first; the installed/PWA shell may also use browser cache storage.'],['Hosting & technical logs','This is a static client, not a cloud workspace. The hosting provider may still process technical access information such as IP logs under its own policies.'],['Security & encryption limits','Optional encrypted-vault mode is for stored-data protection. It cannot guarantee protection from a compromised device, browser profile, extension, malware, keylogger, or an unlocked session.'],['Backups & data loss','IndexedDB storage is compressed and designed to handle larger workspaces than localStorage. Browser storage can still be cleared, evicted, corrupted, quota-limited, or affected by software changes. Keep an export for anything you cannot recreate.'],['No professional or emergency use','The app is a personal productivity/tracking utility, not medical, financial, legal, security, records-management, or emergency advice or services.'],['Notifications are best-effort','Browser and operating-system suspension can delay or prevent background notification checks.']];return `<div class="page" style="max-width:900px;padding-top:6vh"><div class="eyebrow">First launch · legal acknowledgement</div><div class="h1" style="margin-top:8px">Before you use AstralSurge OS.</div><div class="lead">Please review the Privacy Notice and Terms before choosing a workspace. AstralSurge OS is a local-first static application: the operator does not provide a cloud workspace for your data, but browser, device, network, and hosting layers remain outside the app's control.</div><section class="section panel pad legal-section"><div class="legal-kicker">Required acknowledgement · 7 October 2026</div><h2 style="font-size:20px">Privacy, terms & risk acknowledgement</h2><p>I have read and understood the <button type="button" class="btn mini ghost" onclick="legalSummaryModal()" style="padding:2px 5px;min-height:26px;vertical-align:middle">Privacy Notice & Terms</button>. I understand that workspace data is stored locally in my browser, that technical data may still be processed by hosting/network/browser providers, that I am responsible for backups and protecting my device, and that the app is not guaranteed to be error-free, secure, continuously available, or suitable for professional or high-stakes decisions.</p><p>I understand and accept the applicable disclaimers and limitations of liability to the maximum extent permitted by law. Nothing in these terms removes rights or liabilities that cannot legally be excluded or limited.</p><label class="check" style="align-items:flex-start;margin-top:2px"><input id="beta-ack" type="checkbox" onchange="toggleBetaContinue(this.checked)" style="margin-top:2px"><span>I confirm that I have read, understood, and agree to the Privacy Notice & Terms for my use of this app.</span></label></section><section class="section grid grid-2"><div class="panel pad"><span class="chip accent">DEMO</span><h2 style="font-size:24px;margin:9px 0">Explore the system</h2><p class="muted-line">Starts with realistic tasks, budgets, habits, workouts, planner blocks and activity history.</p><div class="actions"><button id="beta-demo" class="btn primary" disabled onclick="acceptBeta()">Continue with demo</button></div></div><div class="panel pad"><span class="chip good">NEW</span><h2 style="font-size:24px;margin:9px 0">Start a new workspace</h2><p class="muted-line">Starts empty. Your data stays in this browser until you choose to export or back it up.</p><div class="actions"><button id="beta-new" class="btn" disabled onclick="startFreshWorkspace()">Start new workspace</button></div></div></section><details class="section panel" style="padding:16px"><summary style="cursor:pointer;font-weight:700">What this means in practice</summary><div class="list" style="margin-top:10px">${rows.map(r=>`<div class="row" style="padding:12px 0"><div class="row-main" style="white-space:normal"><div class="row-title" style="white-space:normal">${esc(r[0])}</div><div class="row-meta">${esc(r[1])}</div></div></div>`).join('')}</div></details></div>`}
-function freshWorkspace(){return {mode:'private',vault:{locked:false,encryptionEnabled:false,recoveryAvailable:true,lastBackup:null,lastCheckpoint:null},tasks:[],planner:[],habits:[],workouts:[],budgets:[],transactions:[],notes:[],goals:[],stories:[],decisions:[],wishlist:[],activities:[],groups:[],focus:{active:false,paused:false,taskId:null,seconds:1500,initial:1500,category:'Deep Work',startedAt:null},activity:{},habitLog:{},xp:0,level:1,streak:0,settings:{suggestions:'On',density:'Normal',hideAmounts:false,theme:'Dark',ambientEffect:'Stars',ambientStrength:45,ambientOpacity:18,focusSound:'Off',focusSoundVolume:10},dismissed:{},events:[],morningCheckins:{},dailyPlans:{},badges:[],weeklyReviews:{},reminders:[],retros:[],journal:{}}}
+function freshWorkspace(){return {mode:'private',vault:{locked:false,encryptionEnabled:false,recoveryAvailable:true,lastBackup:null,lastCheckpoint:null},tasks:[],planner:[],habits:[],workouts:[],budgets:[],transactions:[],notes:[],goals:[],stories:[],decisions:[],wishlist:[],activities:[],groups:[],focus:{active:false,paused:false,taskId:null,seconds:1500,initial:1500,category:'Deep Work',startedAt:null},activity:{},habitLog:{},xp:0,level:1,streak:0,settings:{suggestions:'On',density:'Normal',hideAmounts:false,theme:'Dark',ambientEffect:'Stars',ambientStrength:45,ambientOpacity:18,focusSound:'Off',focusSoundVolume:10},dismissed:{},events:[],morningCheckins:{},dailyPlans:{},badges:[],weeklyReviews:{},reminders:[],retros:[],dayLog:{},dayWindows:{mealStart:'08:00',mealEnd:'20:00',workStart:'09:00',workEnd:'18:00',wakeTarget:'07:00',bedTarget:'23:00'},journal:{}}}
 function timeZoneOptions(){const zones=['UTC','Asia/Kolkata','Asia/Dubai','Asia/Singapore','Asia/Bangkok','Asia/Hong_Kong','Asia/Tokyo','Asia/Seoul','Asia/Jakarta','Asia/Kathmandu','Europe/London','Europe/Paris','Europe/Berlin','Europe/Moscow','Africa/Johannesburg','America/New_York','America/Chicago','America/Denver','America/Los_Angeles','America/Toronto','America/Vancouver','America/Sao_Paulo','Australia/Perth','Australia/Sydney','Pacific/Auckland'];const current=state.settings?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';if(!zones.includes(current))zones.unshift(current);return zones.map(z=>`<option value="${esc(z)}" ${z===current?'selected':''}>${esc(z.replace(/_/g,' '))}</option>`).join('')}
 function setSetting(key,value){if(key==='displayName'){state.settings.displayName=String(value??'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,40);persist();render();return}const allowed={autoSort:['On','Off'],habitReminders:['On','Off'],habitSound:['On','Off'],suggestions:['On','Reduced','Off'],density:['Minimal','Normal'],theme:themeChoices(),font:FONT_OPTIONS.map(x=>x[0])};if(key==='timezone'){try{new Intl.DateTimeFormat('en',{timeZone:value})}catch(e){return}}else if(!allowed[key]||!allowed[key].includes(value))return;state.settings[key]=value;persist();applyTypographyAndTimezone();render()}
 function applyTypographyAndTimezone(){const root=document.documentElement;root.dataset.font=state.settings?.font||'system';root.dataset.timezone=state.settings?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';applyScreenDensity()}
@@ -7283,6 +7404,8 @@ function viewRetro(){
     :st.missed?`<div class="retro-nudge">The review for ${esc(dateShort(st.dueKey))} has not been started. <button type="button" class="btn mini primary" onclick="retroCreate()">Start it now</button></div>`
     :`<div class="retro-nudge">Next review: ${esc(dateShort(st.nextKey))}. Reviews run on the 15th and the 30th.</div>`;
   const picker=`<div class="retro-picker">${list.map(x=>`<button type="button" class="chip${x.id===r.id?' accent':''}" onclick="retroPickTo(${jarg(x.id)})">${esc(x.title)}</button>`).join('')}<button type="button" class="btn mini ghost" onclick="retroRename()">Rename</button><button type="button" class="btn mini ghost" onclick="retroDelete()">Delete this retro</button></div>`;
+  const tlSug=TimelineRules.suggestions(timelineSummary(15));
+  const tlPanel=tlSug.length?`<section class="panel retro-col"><div class="panel-header"><div><h2>From your day timeline</h2><small>Last 15 days. Add what matters to this review.</small></div></div><div class="retro-list">${tlSug.map((x,i)=>`<div class="retro-item"><span class="retro-check ok" aria-hidden="true">${x.section==='good'?'✓':'→'}</span><div class="retro-body"><div class="retro-text">${esc(x.text)}</div></div><button type="button" class="btn mini primary" onclick="retroAddSuggestion(${i})">Add</button></div>`).join('')}</div></section>`:'';
   const stats=`<div class="retro-stats"><div><strong>${s.wins}</strong><span>going well</span></div><div><strong>${s.done}/${s.actions}</strong><span>actions done</span></div><div><strong>${s.overdue}</strong><span>overdue</span></div><div><strong>${s.blocked}</strong><span>waiting on another</span></div></div>`;
   const goodRows=r.items.filter(x=>x.section==='good').map(it=>`<div class="retro-item is-win"><span class="retro-check ok" aria-hidden="true">✓</span><div class="retro-body"><div class="retro-text">${esc(it.text)}</div></div><button type="button" class="btn mini ghost" aria-label="Remove: ${esc(it.text)}" onclick="retroRemove(${jarg(it.id)})">×</button></div>`).join('')||'<div class="quiet">Start with what worked. Even small wins count.</div>';
   const improveRows=r.items.filter(x=>x.section==='improve').map(it=>`<div class="retro-item"><span class="retro-check ok" aria-hidden="true">→</span><div class="retro-body"><div class="retro-text">${esc(it.text)}</div><div class="retro-meta"><button type="button" class="btn mini primary" onclick="retroPromote(${jarg(it.id)})">Make it an action</button></div></div><button type="button" class="btn mini ghost" aria-label="Remove: ${esc(it.text)}" onclick="retroRemove(${jarg(it.id)})">×</button></div>`).join('')||'<div class="quiet">Nothing to change yet, or write the next step you want to try.</div>';
@@ -7291,9 +7414,105 @@ function viewRetro(){
   const addGood=`<form class="retro-add" onsubmit="retroAdd(event,'good')"><input name="text" maxlength="200" placeholder="Something that went well" aria-label="Something that went well"><button class="btn mini primary" type="submit">Add</button></form>`;
   const addImprove=`<form class="retro-add" onsubmit="retroAdd(event,'improve')"><input name="text" maxlength="200" placeholder="One thing to try next time" aria-label="One thing to try next time"><button class="btn mini primary" type="submit">Add</button></form>`;
   const addAction=`<form class="retro-add with-select" onsubmit="retroAdd(event,'action')"><input name="text" maxlength="200" placeholder="An action to take" aria-label="An action to take"><select name="horizon" aria-label="Horizon"><option value="short">Before next review</option><option value="long">This quarter</option></select><button class="btn mini primary" type="submit">Add</button></form>`;
-  return `<div class="page retro-page">${intro}${picker}${nudge}<section class="section panel retro-head"><div class="retro-headbar"><h2>${esc(r.title)}</h2><small>${r.date?'Started '+esc(dateShort(r.date)):'Retro'}</small></div>${stats}<div class="retro-barwrap"><div class="bar retro-bar"><i style="width:${s.pct}%"></i></div></div></section><section class="section grid grid-3"><section class="panel retro-col retro-good"><div class="panel-header"><div><h2>Going well</h2><small>Keep doing these</small></div></div><div class="retro-list">${goodRows}</div>${addGood}</section><section class="panel retro-col retro-improve"><div class="panel-header"><div><h2>Could be better</h2><small>Next steps, not blame</small></div></div><div class="retro-list">${improveRows}</div>${addImprove}</section><section class="panel retro-col retro-actions"><div class="panel-header"><div><h2>Action items</h2><small>Done here earns +10 XP each</small></div></div><div class="retro-list">${grp('short','Before next review (short term)')}${grp('long','This quarter (long term)')}</div>${addAction}</section></section></div>`;
+  return `<div class="page retro-page">${intro}${picker}${nudge}${tlPanel}<section class="section panel retro-head"><div class="retro-headbar"><h2>${esc(r.title)}</h2><small>${r.date?'Started '+esc(dateShort(r.date)):'Retro'}</small></div>${stats}<div class="retro-barwrap"><div class="bar retro-bar"><i style="width:${s.pct}%"></i></div></div></section><section class="section grid grid-3"><section class="panel retro-col retro-good"><div class="panel-header"><div><h2>Going well</h2><small>Keep doing these</small></div></div><div class="retro-list">${goodRows}</div>${addGood}</section><section class="panel retro-col retro-improve"><div class="panel-header"><div><h2>Could be better</h2><small>Next steps, not blame</small></div></div><div class="retro-list">${improveRows}</div>${addImprove}</section><section class="panel retro-col retro-actions"><div class="panel-header"><div><h2>Action items</h2><small>Done here earns +10 XP each</small></div></div><div class="retro-list">${grp('short','Before next review (short term)')}${grp('long','This quarter (long term)')}</div>${addAction}</section></section></div>`;
 }
-function moreIndex(){return `<div class="page"><div class="eyebrow">More</div><div class="h1">The rest, when you need it.</div><div class="lead">Secondary contexts keep the primary experience calm without removing any capability.</div><section class="section grid grid-3">${[...workspaceTiles(),['goals','Goals','Roadmaps & milestones'],['retro','Life retro','Wins and actions, on the 15th and 30th'],['life','Life','Fitness, habits, reminders'],['diet','Diet','Food notes, keyword search, portions'],['study','Study & research','Games and notes to learn from'],['money','Money','Budgets, decisions, reality'],['split','Split','Shared expenses & settle up'],['memory','Memory','Notes, history, recovery'],['journal','Journal','Daily pages and reflection'],['progress','Progress','XP, streaks, weekly review'],['rules','Agent activity','Suggestions & rule inspector'],['vault','Vault','Backup, checkpoints, restore'],['calendar','Calendar','Month view & aggregation'],['reminders','Reminders','Alarms & notifications'],['timer','Time tools','Countdown & stopwatch'],['convert','Converter','Length, weight, volume, speed, area, time, data, temperature'],['prompts','Prompt builder','Structured prompts from a short form'],['settings','Settings','Preferences & data controls'],['legal','Legal','Source-of-truth legal copy']].map(x=>`<button class="btn" style="text-align:left;min-height:106px" onclick="setNav('${x[0]}')"><b style="font-size:14px">${x[1]}</b><span class="muted-line" style="display:block;margin-top:7px">${x[2]}</span></button>`).join('')}</section><div class="footer-note">THE USER BRINGS INTENT · THE SYSTEM UNDERSTANDS CONTEXT · THE USER REMAINS IN CONTROL.</div></div>`}
+/* Day timeline: meals and snacks, work done outside work hours (indirect), and one sleep pair per day.
+   Flags never block an entry. They feed one daily notification, the weekly review and the retro. */
+function dayFor(key){if(!state.dayLog||typeof state.dayLog!=='object')state.dayLog={};if(!state.dayLog[key])state.dayLog[key]={entries:[],sleep:null};return state.dayLog[key]}
+function timelineWindows(){return Object.assign({},TimelineRules.DEFAULT_WINDOWS,state.dayWindows||{})}
+function timelineDates(n){const out=[];for(let i=n-1;i>=0;i--)out.push(TimelineRules.addDays(today,-i));return out}
+function nowHM(){const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function flaggedFor(key){const d=(state.dayLog||{})[key];if(!d)return 0;const w=timelineWindows();return (d.entries||[]).filter(e=>TimelineRules.flagFor(e.kind,e.t,w)).length+TimelineRules.sleepFlags(d.sleep,w).length}
+/* One notification per day for anything outside its window. Later flags update the count but do not re-notify. */
+function timelineAlert(){
+  if(!Array.isArray(state.reminders))return;
+  const n=flaggedFor(today),key='flag:'+today,ex=state.reminders.find(r=>r.flagKey===key);
+  if(!n){if(ex&&ex.status!=='done'){ex.status='done';ex.completedAt=Date.now()}return}
+  const title='Outside your windows · '+n+(n===1?' item':' items')+' today';
+  if(ex){ex.title=title;return}
+  state.reminders.push({id:uid('rem'),title,note:'Open Day timeline to review. Nothing was blocked.',dueAt:new Date().toISOString(),snoozedUntil:null,status:'scheduled',lastNotified:0,createdAt:Date.now(),flagKey:key});
+}
+/* One wind-down reminder per day, 30 minutes before the bedtime target, until sleep is logged. */
+function timelineSyncReminders(){
+  if(!Array.isArray(state.reminders))return false;
+  const d=(state.dayLog||{})[today];if(d&&d.sleep)return false;
+  const w=timelineWindows(),at=TimelineRules.toMin(w.bedTarget);if(at===null)return false;
+  const key='winddown:'+today;if(state.reminders.some(r=>r.flagKey===key))return false;
+  const dueMin=at-30;if(dueMin<0)return false;
+  const hh=String(Math.floor(dueMin/60)).padStart(2,'0'),mm=String(dueMin%60).padStart(2,'0');
+  state.reminders.push({id:uid('rem'),title:'Wind down · bedtime target '+w.bedTarget,note:'Start winding down. Log sleep when you wake.',dueAt:new Date(today+'T'+hh+':'+mm).toISOString(),snoozedUntil:null,status:'scheduled',lastNotified:0,createdAt:Date.now(),flagKey:key});
+  return true;
+}
+/* A completed task outside work hours is logged as indirect work. Retro actions are life items, not work. */
+function captureWork(task){
+  if(!task||task.retroId)return;
+  const t=nowHM(),w=timelineWindows();
+  dayFor(today).entries.push({id:uid('tl'),kind:'work',t,title:String(task.title||'Task').slice(0,120),taskId:task.id,indirect:!!TimelineRules.flagFor('work',t,w)});
+  if(TimelineRules.flagFor('work',t,w))timelineAlert();
+}
+function logTimelineEntry(kind){
+  const tEl=document.getElementById('tl-time'),nEl=document.getElementById('tl-note');
+  const t=(tEl&&tEl.value)||nowHM();
+  if(TimelineRules.toMin(t)===null){toast('Pick a valid time');return}
+  const note=String((nEl&&nEl.value)||'').trim().slice(0,120);
+  dayFor(today).entries.push({id:uid('tl'),kind,t,note});
+  timelineAlert();persist();render();
+  toast(TimelineRules.flagFor(kind,t,timelineWindows())?'Logged at '+t+' · outside its window':'Logged at '+t);
+}
+function deleteTimelineEntry(id){
+  const d=dayFor(today);d.entries=d.entries.filter(e=>e.id!==id);
+  timelineAlert();persist();render();toast('Removed');
+}
+function saveSleep(e){
+  e.preventDefault();
+  const bed=e.target.elements.bed.value,wake=e.target.elements.wake.value;
+  if(TimelineRules.toMin(bed)===null||TimelineRules.toMin(wake)===null){toast('Enter both times');return}
+  dayFor(today).sleep={bed,wake};
+  const r=(state.reminders||[]).find(x=>x.flagKey==='winddown:'+today);
+  if(r&&r.status!=='done'){r.status='done';r.completedAt=Date.now()}
+  timelineAlert();persist();render();toast('Sleep saved');
+}
+function saveWindows(e){
+  e.preventDefault();
+  const f=e.target,next={};
+  ['mealStart','mealEnd','workStart','workEnd','wakeTarget','bedTarget'].forEach(k=>{next[k]=f.elements[k].value});
+  if(Object.values(next).some(v=>TimelineRules.toMin(v)===null)){toast('Every window needs a time');return}
+  state.dayWindows=next;timelineAlert();persist();render();toast('Windows saved');
+}
+function timelineSummary(n){return TimelineRules.summarize(state.dayLog||{},timelineDates(n),timelineWindows())}
+function timelineCardsHtml(t){
+  const avg=t.avgSleep===null?'Not logged':Math.floor(t.avgSleep/60)+'h '+(t.avgSleep%60)+'m';
+  const card=(label,val)=>`<div class="feature-card"><div class="eyebrow">${label}</div><div style="font-size:22px;margin-top:5px">${val}</div></div>`;
+  return `<div class="feature-grid" style="margin-top:15px">${card('Late meals and snacks',t.lateFood)}${card('Indirect work',t.indirect)}${card('Average sleep',avg)}${card('Late nights',t.lateSleepNights)}</div>`;
+}
+function retroAddSuggestion(i){
+  const list=TimelineRules.suggestions(timelineSummary(15));const x=list[i];const r=retroCurrent();
+  if(!x||!r){toast('Start a review first');return}
+  r.items.push({id:uid('ri'),section:x.section==='good'?'good':'improve',text:x.text.slice(0,200),horizon:null,risk:'',mitigation:'',dependsOn:null,taskId:null,due:null});
+  persist();render();toast('Added to this review');
+}
+function viewDayTimeline(){
+  const w=timelineWindows(),d=dayFor(today);
+  const entries=[...d.entries].sort((a,b)=>String(a.t).localeCompare(String(b.t)));
+  const label={meal:'Meal',snack:'Snack',work:'Work'};
+  const flagChip=(f)=>f?`<span class="chip warn">${f==='late'?'Late':'Indirect'}</span>`:'';
+  const rows=entries.map(e=>`<div class="tl-row"><span class="tl-time">${esc(e.t)}</span><div class="tl-body"><b>${esc(e.kind==='work'?(e.title||'Work'):(label[e.kind]||e.kind))}</b>${e.note?` <span class="quiet">${esc(e.note)}</span>`:''}<div class="tl-meta">${flagChip(TimelineRules.flagFor(e.kind,e.t,w))}</div></div><button type="button" class="btn mini ghost" aria-label="Delete entry" onclick="deleteTimelineEntry(${jarg(e.id)})">×</button></div>`).join('')||'<div class="quiet">Nothing logged yet today.</div>';
+  const s=d.sleep,m=TimelineRules.sleepMinutes(s),sf=s?TimelineRules.sleepFlags(s,w):[];
+  const sleepText=s?`Bed ${esc(s.bed)} · wake ${esc(s.wake)}${m!==null?` · ${Math.floor(m/60)}h ${m%60}m`:''}${sf.map(x=>` <span class="chip warn">${esc(x)}</span>`).join('')}`:'Not logged yet.';
+  const wk=timelineSummary(7);
+  const sug=TimelineRules.suggestions(wk).map(x=>x.text);
+  const winField=(k,label)=>`<label>${label}<input type="time" name="${k}" value="${esc(w[k])}"></label>`;
+  return `<div class="page timeline-page"><div class="split"><div><div class="eyebrow">Day timeline</div><div class="h1">Today inside its windows.</div><div class="lead">Late items are flagged, never blocked. Work done outside work hours counts as indirect. One sleep and one wake entry per day.</div></div></div>
+  <section class="section panel tl-panel"><div class="panel-header"><div><h2>Log now</h2><small>Time defaults to now. Change it for a past entry.</small></div></div>
+  <div class="tl-form"><label>Time<input type="time" id="tl-time" value="${nowHM()}"></label><label>Note<input id="tl-note" maxlength="120" placeholder="Optional"></label><button class="btn primary" onclick="logTimelineEntry('meal')">Meal</button><button class="btn" onclick="logTimelineEntry('snack')">Snack</button></div></section>
+  <section class="section panel tl-panel"><div class="panel-header"><div><h2>Today</h2><small>${entries.length} entr${entries.length===1?'y':'ies'}</small></div></div><div class="tl-list">${rows}</div></section>
+  <section class="section panel tl-panel"><div class="panel-header"><div><h2>Sleep</h2><small>One pair per day. Saving again replaces it.</small></div></div><div class="quiet tl-sleep">${sleepText}</div>
+  <form class="tl-form" onsubmit="saveSleep(event)"><label>Bed<input type="time" name="bed" value="${esc(s?s.bed:w.bedTarget)}"></label><label>Wake<input type="time" name="wake" value="${esc(s?s.wake:w.wakeTarget)}"></label><button class="btn primary" type="submit">Save sleep</button></form></section>
+  <section class="section panel tl-panel"><div class="panel-header"><div><h2>Last 7 days</h2><small>Feeds the weekly review and the retro</small></div></div>${timelineCardsHtml(wk)}${sug.length?`<ul class="tl-sug">${sug.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</section>
+  <section class="section panel tl-panel"><div class="panel-header"><div><h2>Your windows</h2><small>Meals, work hours, and sleep targets</small></div></div>
+  <form class="tl-form tl-grid" onsubmit="saveWindows(event)">${winField('mealStart','Meals from')}${winField('mealEnd','Meals until')}${winField('workStart','Work from')}${winField('workEnd','Work until')}${winField('wakeTarget','Wake target')}${winField('bedTarget','Bedtime target')}<button class="btn primary" type="submit">Save windows</button></form></section></div>`;
+}
+function moreIndex(){return `<div class="page"><div class="eyebrow">More</div><div class="h1">The rest, when you need it.</div><div class="lead">Secondary contexts keep the primary experience calm without removing any capability.</div><section class="section grid grid-3">${[...workspaceTiles(),['goals','Goals','Roadmaps & milestones'],['retro','Life retro','Wins and actions, on the 15th and 30th'],['timeline','Day timeline','Meals, work hours, sleep'],['life','Life','Fitness, habits, reminders'],['diet','Diet','Food notes, keyword search, portions'],['study','Study & research','Games and notes to learn from'],['money','Money','Budgets, decisions, reality'],['split','Split','Shared expenses & settle up'],['memory','Memory','Notes, history, recovery'],['journal','Journal','Daily pages and reflection'],['progress','Progress','XP, streaks, weekly review'],['rules','Agent activity','Suggestions & rule inspector'],['vault','Vault','Backup, checkpoints, restore'],['calendar','Calendar','Month view & aggregation'],['reminders','Reminders','Alarms & notifications'],['timer','Time tools','Countdown & stopwatch'],['convert','Converter','Length, weight, volume, speed, area, time, data, temperature'],['prompts','Prompt builder','Structured prompts from a short form'],['settings','Settings','Preferences & data controls'],['legal','Legal','Source-of-truth legal copy']].map(x=>`<button class="btn" style="text-align:left;min-height:106px" onclick="setNav('${x[0]}')"><b style="font-size:14px">${x[1]}</b><span class="muted-line" style="display:block;margin-top:7px">${x[2]}</span></button>`).join('')}</section><div class="footer-note">THE USER BRINGS INTENT · THE SYSTEM UNDERSTANDS CONTEXT · THE USER REMAINS IN CONTROL.</div></div>`}
 let lastRoute=null;
 window.addEventListener('paste',e=>{if(!document.getElementById('img-zone'))return;const f=[...(e.clipboardData?.items||[])].filter(i=>i.type.startsWith('image/')).map(i=>i.getAsFile());if(f.length){e.preventDefault();addImgFiles(f)}});window.addEventListener('hashchange',()=>{closeModal();closeDrawer();render()});window.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();globalSearch()}if(e.key==='Escape'){closeModal();closeDrawer()}if(e.key==='Tab'&&isModalOpen()){const m=document.getElementById('modal'),f=modalFocusables(m);if(!f.length){e.preventDefault();return}const first=f[0],last=f[f.length-1];if(e.shiftKey&&(document.activeElement===first||!m.contains(document.activeElement))){e.preventDefault();last.focus()}else if(!e.shiftKey&&(document.activeElement===last||!m.contains(document.activeElement))){e.preventDefault();first.focus()}}});syncInert();document.addEventListener('DOMContentLoaded',syncInert);
 
@@ -7540,7 +7759,7 @@ async function notifyReminder(r){
 }
 function reminderDueAt(r){return r.snoozedUntil||r.dueAt}
 function checkReminders(){
- if(isMinimalMode()||window.__minimalSwitching||state.vault?.locked)return;const nowMs=Date.now();let changed=retroSyncReminders();
+ if(isMinimalMode()||window.__minimalSwitching||state.vault?.locked)return;const nowMs=Date.now();const retroChanged=retroSyncReminders(),timelineChanged=timelineSyncReminders();let changed=retroChanged||timelineChanged;
  state.reminders.forEach(r=>{if(r.status==='done')return;const due=new Date(reminderDueAt(r)).getTime();if(due<=nowMs&&(!r.lastNotified||nowMs-r.lastNotified>55*1000)){r.lastNotified=nowMs;r.status='due';changed=true;notifyReminder(r);toast(`Reminder due · ${r.title}`)}});if(changed)persist();
  const badge=state.reminders.filter(r=>r.status!=='done'&&new Date(reminderDueAt(r)).getTime()<=nowMs).length;document.documentElement.dataset.reminders=badge
 }
@@ -7572,10 +7791,10 @@ function isFocusEv(e){return !!e&&(e.type==='FOCUS_COMPLETED'||e.type==='FOCUS_E
 function focusWeekMin(start,end){const a=new Date(start+'T00:00:00').getTime(),b=new Date(end+'T23:59:59').getTime();return Math.round(state.events.filter(e=>isFocusEv(e)&&e.at>=a&&e.at<=b).reduce((m,e)=>m+(Number(e.seconds||0)/60),0))}
 function habitHits(start,end){const a=new Date(start+'T00:00:00').getTime(),b=new Date(end+'T23:59:59').getTime();let n=0;Object.values(state.habitLog||{}).forEach(log=>Object.keys(log||{}).forEach(d=>{const ms=new Date(d+'T12:00:00').getTime();if(log[d]&&ms>=a&&ms<=b)n++}));return n}
 function spendBetween(start,end){return state.transactions.filter(t=>t.date>=start&&t.date<=end).reduce((a,t)=>a+Number(t.amount||0),0)}
-function weeklyReviewData(){const start=monday(today),end=today;const taskDone=eventCountBetween('TASK_COMPLETED',start,end);const focus=focusWeekMin(start,end);const habits=habitHits(start,end);const spend=spendBetween(start,end);const budget=state.budgets.reduce((a,b)=>a+Number(b.limit||0),0);const pace=budget/4.33;const under=spend<=pace;const overdue=userTasks().filter(t=>t.status!=='Completed'&&t.due&&t.due<today).length;const key=start;const saved=state.weeklyReviews[key]||{};return {start,end,taskDone,focus,habits,spend,budget,pace,under,overdue,key,saved}}
+function weeklyReviewData(){const start=monday(today),end=today;const taskDone=eventCountBetween('TASK_COMPLETED',start,end);const focus=focusWeekMin(start,end);const habits=habitHits(start,end);const spend=spendBetween(start,end);const budget=state.budgets.reduce((a,b)=>a+Number(b.limit||0),0);const pace=budget/4.33;const under=spend<=pace;const overdue=userTasks().filter(t=>t.status!=='Completed'&&t.due&&t.due<today).length;const key=start;const saved=state.weeklyReviews[key]||{};const timeline=timelineSummary(7);return {start,end,taskDone,focus,habits,spend,budget,pace,under,overdue,key,saved,timeline}}
 function reviewCopy(d){const win=d.taskDone||d.focus?`You moved ${d.taskDone} task${d.taskDone===1?'':'s'} and logged ${d.focus} minutes of focused work.`:`You kept showing up even when the week was light.`;const improvement=d.overdue?`Close the loop on ${d.overdue} overdue task${d.overdue===1?'':'s'} before adding more work.`:d.under?`Keep the same spending pace: ${money(d.spend)} was within a ${money(d.pace)} weekly budget pace.`:`Tighten the budget pace: ${money(d.spend)} landed above the ${money(d.pace)} weekly target.`;return {win,improvement}}
 function saveReview(e){e.preventDefault();const f=new FormData(e.target),d=weeklyReviewData();state.weeklyReviews[d.key]={win:String(f.get('win')).trim(),improve:String(f.get('improve')).trim(),savedAt:Date.now()};persist();closeModal();render();toast('Review saved')}
-function weeklyReviewModal(){const d=weeklyReviewData(),c=reviewCopy(d),s=d.saved||{};openModal(()=>`<div class="modal-inner"><div class="eyebrow">Sunday review</div><h2 id="modal-title">Write the week into memory.</h2><div class="feature-grid" style="margin-top:15px"><div class="feature-card"><div class="eyebrow">Tasks done</div><div style="font-size:25px;margin-top:5px">${d.taskDone}</div></div><div class="feature-card"><div class="eyebrow">Habits hit</div><div style="font-size:25px;margin-top:5px">${d.habits}</div></div><div class="feature-card"><div class="eyebrow">Focus</div><div style="font-size:25px;margin-top:5px">${d.focus}m</div></div><div class="feature-card"><div class="eyebrow">Spend vs pace</div><div style="font-size:25px;margin-top:5px">${money(d.spend)} <span class="quiet">/ ${money(d.pace)}</span></div></div></div><form class="form" onsubmit="saveReview(event)" style="margin-top:18px"><div class="field"><label>One win</label><textarea name="win" required>${esc(s.win||c.win)}</textarea></div><div class="field"><label>One thing to improve</label><textarea name="improve" required>${esc(s.improve||c.improvement)}</textarea></div><div class="form-actions"><button type="button" class="btn" onclick="closeModal()">Close</button><button class="btn primary">Save review</button></div></form></div>`)}
+function weeklyReviewModal(){const d=weeklyReviewData(),c=reviewCopy(d),s=d.saved||{};openModal(()=>`<div class="modal-inner"><div class="eyebrow">Sunday review</div><h2 id="modal-title">Write the week into memory.</h2><div class="feature-grid" style="margin-top:15px"><div class="feature-card"><div class="eyebrow">Tasks done</div><div style="font-size:25px;margin-top:5px">${d.taskDone}</div></div><div class="feature-card"><div class="eyebrow">Habits hit</div><div style="font-size:25px;margin-top:5px">${d.habits}</div></div><div class="feature-card"><div class="eyebrow">Focus</div><div style="font-size:25px;margin-top:5px">${d.focus}m</div></div><div class="feature-card"><div class="eyebrow">Spend vs pace</div><div style="font-size:25px;margin-top:5px">${money(d.spend)} <span class="quiet">/ ${money(d.pace)}</span></div></div></div>${timelineCardsHtml(d.timeline)}<form class="form" onsubmit="saveReview(event)" style="margin-top:18px"><div class="field"><label>One win</label><textarea name="win" required>${esc(s.win||c.win)}</textarea></div><div class="field"><label>One thing to improve</label><textarea name="improve" required>${esc(s.improve||c.improvement)}</textarea></div><div class="form-actions"><button type="button" class="btn" onclick="closeModal()">Close</button><button class="btn primary">Save review</button></div></form></div>`)}
 function weeklyReviewCard(){const d=weeklyReviewData(), c=reviewCopy(d), isSun=new Date(today+'T12:00:00').getDay()===0;return `<section class="section panel ${isSun?'review-hero':''}"><div class="panel-header"><h2>${isSun?'Sunday review':'Weekly review'}</h2><small>${d.start} → ${d.end}</small></div><div style="padding:18px"><div class="feature-grid"><div class="surface" style="padding:14px"><div class="eyebrow">Done</div><b style="font-size:22px">${d.taskDone}</b><div class="quiet">tasks</div></div><div class="surface" style="padding:14px"><div class="eyebrow">Habits</div><b style="font-size:22px">${d.habits}</b><div class="quiet">hits</div></div><div class="surface" style="padding:14px"><div class="eyebrow">Focus</div><b style="font-size:22px">${d.focus}m</b><div class="quiet">focused</div></div><div class="surface" style="padding:14px"><div class="eyebrow">Spend</div><b style="font-size:22px">${money(d.spend)}</b><div class="quiet">${d.under?'within':'above'} weekly pace</div></div></div><div class="grid grid-2" style="margin-top:12px"><div class="surface" style="padding:14px"><div class="eyebrow">One win</div><div style="margin-top:6px;line-height:1.5">${esc(d.saved?.win||c.win)}</div></div><div class="surface" style="padding:14px"><div class="eyebrow">Improve next</div><div style="margin-top:6px;line-height:1.5">${esc(d.saved?.improve||c.improvement)}</div></div></div><div class="actions"><button class="btn ${isSun?'primary':'accent'}" onclick="weeklyReviewModal()">${d.saved?'Edit review':'Write review'}</button></div></div></section>`}
 
 const BADGES=[
@@ -8431,7 +8650,7 @@ function viewStudy(){
   setTimeout(function(){ location.replace('study.html'); }, 0);
   return '<div class="page"><div class="lead">Opening Study &amp; research…</div></div>';
 }
-function workspaceTiles(){return [['dog','Dog training','Care, training, health'],['music','Music','MP3s played in place, stats']]}function viewDog(){if(!window.DogCompanion)return '<div class="page"><div class="lead">The dog training module did not load.</div></div>';try{return window.DogCompanion.view()}catch(e){console.error('dog view failed',e);return '<div class="page"><div class="eyebrow">Dog training</div><div class="h1">This page could not be shown.</div><div class="lead">Switch to Existing setup in Settings, or reload the page. Details are in the browser console.</div></div>'}}function initDogCompanion(){if(window.DogCompanion)window.DogCompanion.init({getState:()=>state,commit:()=>{persist();render()},refresh:()=>render(),toast:toast,isActive:()=>true,openModal:openModal,closeModal:closeModal})}function render(){if(isMinimalMode()){renderMinimal();return}if(rollBudgetCycles())persist();applyTypographyAndTimezone();applyTheme();saveAppearanceSnapshot();const n=nav();const y=lastRoute===n?window.scrollY:0;let c='';if(n==='today')c=viewToday();else if(n==='work')c=viewWork();else if(n==='focus')c=viewFocus();else if(n==='plan')c=viewPlan();else if(n==='more')c=moreIndex();else if(n==='goals')c=viewGoals();else if(n==='life')c=viewLife();else if(n==='money')c=viewMoney();else if(n==='loans')c=viewLoans();else if(n==='invest')c=viewInvest();else if(n==='music')c=(typeof window.viewMusic==='function'?window.viewMusic():'<div class="page"><div class="lead">Music did not load.</div></div>');else if(n==='journal')c=viewJournal();else if(n==='memory')c=viewMemory();else if(n==='progress')c=viewProgress();else if(n==='rules')c=viewRules();else if(n==='vault')c=viewVault();else if(n==='calendar')c=viewCalendar();else if(n==='reminders')c=viewReminders();else if(n==='timer')c=viewTimer();else if(n==='convert')c=viewConvert();else if(n==='prompts')c=viewPrompts();else if(n==='dog')c=viewDog();else if(n==='study')c=viewStudy();else if(n==='diet')c=(window.DietModule?window.DietModule.view():'<div class="page"><div class="lead">Diet did not load.</div></div>');else if(n==='split'||n.startsWith('split/'))c=splitViewRoute(n);else if(n==='retro')c=viewRetro();else if(n==='settings')c=viewSettings();else if(n==='legal')c=viewLegal();else c=viewToday();document.getElementById('app').innerHTML=!betaAck()?betaScreen():state.vault.locked?lockScreen():renderShell(c);bindDelegatedInteractions();if(!state.focus.active)document.title='AstralSurge OS';lastRoute=n;window.scrollTo(0,y);tickClock();if(document.querySelectorAll)document.querySelectorAll('.heat-wrap').forEach(e=>e.scrollLeft=e.scrollWidth);if(timerHandle)clearInterval(timerHandle);if(state.focus.active)timerHandle=setInterval(tick,1000);refreshStorageHealth()}
+function workspaceTiles(){return [['dog','Dog training','Care, training, health'],['music','Music','MP3s played in place, stats']]}function viewDog(){if(!window.DogCompanion)return '<div class="page"><div class="lead">The dog training module did not load.</div></div>';try{return window.DogCompanion.view()}catch(e){console.error('dog view failed',e);return '<div class="page"><div class="eyebrow">Dog training</div><div class="h1">This page could not be shown.</div><div class="lead">Switch to Existing setup in Settings, or reload the page. Details are in the browser console.</div></div>'}}function initDogCompanion(){if(window.DogCompanion)window.DogCompanion.init({getState:()=>state,commit:()=>{persist();render()},refresh:()=>render(),toast:toast,isActive:()=>true,openModal:openModal,closeModal:closeModal})}function render(){if(isMinimalMode()){renderMinimal();return}if(rollBudgetCycles())persist();applyTypographyAndTimezone();applyTheme();saveAppearanceSnapshot();const n=nav();const y=lastRoute===n?window.scrollY:0;let c='';if(n==='today')c=viewToday();else if(n==='work')c=viewWork();else if(n==='focus')c=viewFocus();else if(n==='plan')c=viewPlan();else if(n==='more')c=moreIndex();else if(n==='goals')c=viewGoals();else if(n==='life')c=viewLife();else if(n==='money')c=viewMoney();else if(n==='loans')c=viewLoans();else if(n==='invest')c=viewInvest();else if(n==='music')c=(typeof window.viewMusic==='function'?window.viewMusic():'<div class="page"><div class="lead">Music did not load.</div></div>');else if(n==='journal')c=viewJournal();else if(n==='memory')c=viewMemory();else if(n==='progress')c=viewProgress();else if(n==='rules')c=viewRules();else if(n==='vault')c=viewVault();else if(n==='calendar')c=viewCalendar();else if(n==='reminders')c=viewReminders();else if(n==='timer')c=viewTimer();else if(n==='convert')c=viewConvert();else if(n==='prompts')c=viewPrompts();else if(n==='dog')c=viewDog();else if(n==='study')c=viewStudy();else if(n==='diet')c=(window.DietModule?window.DietModule.view():'<div class="page"><div class="lead">Diet did not load.</div></div>');else if(n==='split'||n.startsWith('split/'))c=splitViewRoute(n);else if(n==='retro')c=viewRetro();else if(n==='timeline')c=viewDayTimeline();else if(n==='settings')c=viewSettings();else if(n==='legal')c=viewLegal();else c=viewToday();document.getElementById('app').innerHTML=!betaAck()?betaScreen():state.vault.locked?lockScreen():renderShell(c);bindDelegatedInteractions();if(!state.focus.active)document.title='AstralSurge OS';lastRoute=n;window.scrollTo(0,y);tickClock();if(document.querySelectorAll)document.querySelectorAll('.heat-wrap').forEach(e=>e.scrollLeft=e.scrollWidth);if(timerHandle)clearInterval(timerHandle);if(state.focus.active)timerHandle=setInterval(tick,1000);refreshStorageHealth()}
 
 
 // Preserve legacy restore UI but support encrypted backups.
@@ -8454,7 +8673,7 @@ Object.assign(window,{startFreeFocus,startFocusOverlayDrag,nudgeFocusOverlayKey,
   recommendation,actionForRec,completeTask,startFocus,nextTasks,nbaReason,scheduleTask,stopFocus,resumeFocus,pauseFocus,tick,renderFocusTimerOnly,
   openModal,closeModal,openDrawer,closeDrawer,taskModal,saveTask,clearPlan,noteModal,saveNote,expenseModal,saveExpense,wishlistModal,saveWishlistItem,toggleWishlistBought,deleteWishlistItem,decisionModal,openDecision,reconcile,
   createGoalModal,saveGoal,globalCreate,inspect,viewToday,viewWork,viewFocus,viewPlan,viewGoals,executeStep,viewLife,toggleHabit,
-  checkReminders,retroCreate,retroPickTo,retroToggle,retroUpdate,retroRemove,retroPromote,retroAdd,retroDelete,retroRename,settingsJump,setWorkTab,taskPick,taskSelectAll,taskSelectNone,bulkSetDue,bulkClearDue,habitAlertFire,habitReminderCheck,logWorkout,viewMoney,viewLoans,openBestOption,bestOptionSubmit,investFromBestOption,invInput,invSolveSet,loanStartCmpRead,viewInvest,loanModal,saveLoan,deleteLoan,openLoanSchedule,loanCalcRead,findLoan,openPrepay,prepayRead,applyPrepay,saveLoanSettings,viewMemory,convertNote,vaultDrawer,viewVault,toggleLock,backupWorkspace,createCheckpoint,compareCheckpoint,
+  checkReminders,userTasks,completeTask,weeklyReviewModal,logTimelineEntry,deleteTimelineEntry,saveSleep,saveWindows,retroAddSuggestion,retroCreate,retroPickTo,retroToggle,retroUpdate,retroRemove,retroPromote,retroAdd,retroDelete,retroRename,settingsJump,setWorkTab,taskPick,taskSelectAll,taskSelectNone,bulkSetDue,bulkClearDue,habitAlertFire,habitReminderCheck,logWorkout,viewMoney,viewLoans,openBestOption,bestOptionSubmit,investFromBestOption,invInput,invSolveSet,loanStartCmpRead,viewInvest,loanModal,saveLoan,deleteLoan,openLoanSchedule,loanCalcRead,findLoan,openPrepay,prepayRead,applyPrepay,saveLoanSettings,viewMemory,convertNote,vaultDrawer,viewVault,toggleLock,backupWorkspace,createCheckpoint,compareCheckpoint,
   fileRestore,shiftCalendar,resetCalendar,viewProgress,viewRules,viewSettings,downloadState,viewLegal,viewCalendar,viewReminders,viewTimer,startStandaloneTimer,
   stopStandalone,resetStandaloneTimer,setStandaloneMinutes,copyTodaySummary,snoozeReminderTomorrow,exportTasksIcs,viewConvert,setConvert,setConvertValue,swapConvert,viewPrompts,generatePrompt,copyPrompt,openDecisionReview,saveDecisionReview,repeatLastWorkout,startStopwatch,pauseStopwatch,lapStopwatch,resetStopwatch,editIncomeBaseline,renameBudget,removeBudget,editItem,addHabit,renameHabit,removeHabit,delWorkout,renameWorkout,renameGoal,removeGoal,setAccent,setWall,pickWall,setAmbientEffect,setAmbientStrength,setAmbientOpacity,showImg,hideImg,pickImgs,dropImgs,rmImg,addSub,toggleSub,editSub,delSub,addItem,toggleItem,delItem,addBudget,setPassphrase,unlockVault,restoreCheckpoint,acceptBeta,showBeta,setFocusLen,toggleFocusPause,resetFocusTimer,toggleFocusMusic,hideFocusOverlay,openMinimalFocus,deleteTask,deleteNote,editNote,doneStep,executeStep,removeBlock,restorePreview,applyRestore,openSlot,dropBlocks,fmtClock,recommendationRaw,search,globalSearch,drawSearchResults,searchOpen,navItems,renderShell,moreIndex,render,bootAstral,exportRecoveryNoImages,morningWizard,saveMorningWizard,weeklyReviewModal,saveReview,addReminder,addQuickReminder,saveReminder,editReminder,snoozeReminder,doneReminder,deleteReminder,requestNotifications,installPWA,setPassphrase,unlockVault,toggleLock,recoveryImport,backupWorkspace,encryptedBackup,editWorkout,saveWorkout,workoutModal,logWorkout,viewLife,viewProgress,viewVault,viewReminders,viewSettings,viewDog,setScreenDensity});
 
