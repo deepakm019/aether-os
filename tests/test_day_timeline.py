@@ -125,3 +125,19 @@ def test_weekly_review_shows_habits_per_day(app_server):
         assert expected in card.inner_text()
         assert not errors, errors
         browser.close()
+
+
+def test_meal_and_snack_are_on_the_first_page(app_server):
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, app_server, EVENING)
+        card = page.locator(".day-card")
+        assert card.count() == 1
+        card.get_by_role("button", name="+ Snack").click()
+        page.wait_for_timeout(300)
+        assert page.locator(".day-mini-row", has_text="Snack").count() == 1
+        assert page.locator(".day-mini-row .chip.warn", has_text="Late").count() == 1
+        page.locator(".day-card").get_by_role("button", name="Open timeline").click()
+        page.wait_for_timeout(300)
+        assert page.locator(".tl-row", has_text="Snack").count() == 1
+        assert not errors, errors
+        browser.close()
