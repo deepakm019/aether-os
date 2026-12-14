@@ -1,4 +1,4 @@
-const CACHE_NAME = 'astralsurge-os-v5.154';
+const CACHE_NAME = 'astralsurge-os-v5.155';
 const APP_SHELL = [
     new URL('./', self.location.href).href,
     new URL('./index.html', self.location.href).href,
