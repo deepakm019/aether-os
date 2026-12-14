@@ -21,6 +21,8 @@ def test_study_item_replaces_the_screen(app_server):
             page.wait_for_timeout(300)
         page.evaluate("() => setNav('more')")
         page.wait_for_timeout(300)
+        page.locator("summary", has_text="Learn and make").click()
+        page.wait_for_timeout(200)
         page.get_by_role("button", name="Study & research Games and notes to learn from").click()
         page.wait_for_url("**/study.html", timeout=10000)
         page.wait_for_timeout(500)

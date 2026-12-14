@@ -32,7 +32,7 @@ with sync_playwright() as p:
     nav(pg,"life"); PROMPTS[:]=["Meditate","daily"]
     pg.get_by_role("button",name="+ Habit").click(); pg.wait_for_timeout(300)
     check("habit created", pg.get_by_text("Meditate").count()>=1)
-    pg.locator(".row",has_text="Meditate").get_by_role("button",name="Mark done").click(); pg.wait_for_timeout(300)
+    pg.locator(".habit-row",has_text="Meditate").locator(".habit-check").click(); pg.wait_for_timeout(300)
     s=ws(pg); hid=[h for h in s["habits"] if h["title"]=="Meditate"]
     check("habit completion logged for today", hid and len(s["habitLog"].get(hid[0]["id"],{}))==1)
     # Notes
