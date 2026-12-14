@@ -321,6 +321,11 @@ html[data-theme="light"] .grid > *{min-width:0}
 }
 /* Ambient atmosphere: user-adjustable 10–90% intensity plus separate 10–90% opacity; particle alpha remains intentionally soft. */
 #ambient-canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;pointer-events:none;z-index:40;opacity:.18;display:block}
+#ambient-canvas.scene{z-index:0!important;opacity:1!important}
+html[data-scene] body{background:#0d0a14!important}
+html[data-scene] #app{position:relative;z-index:1}
+html[data-scene] .panel,html[data-scene] .surface,html[data-scene] .focus-panel,html[data-scene] .feature-card,html[data-scene] .metric,html[data-scene] .more-group,html[data-scene] .more-tile{background:color-mix(in srgb,var(--panel,#15181e) 62%,transparent)!important;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+html[data-scene] .sidebar,html[data-scene] .topbar,html[data-scene] .mobile-nav{background:color-mix(in srgb,var(--panel,#15181e) 58%,transparent)!important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .appearance-control{min-width:0;max-width:100%;width:min(100%,560px)}.ambient-controls{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px 12px;align-items:center;min-width:0;max-width:100%;width:100%}.ambient-select{min-width:0;width:100%}.ambient-control{display:grid;grid-template-columns:auto minmax(0,1fr) 42px;gap:8px;align-items:center;min-width:0;width:100%}.ambient-control input[type=range]{width:100%;min-width:0;max-width:100%;accent-color:var(--accent)}.ambient-output{min-width:42px;text-align:right;font-size:11px;color:var(--muted2);font-variant-numeric:tabular-nums}.focus-sound-controls{display:grid;grid-template-columns:minmax(130px,160px) minmax(0,110px) auto minmax(0,1fr);gap:7px;align-items:center;min-width:0;max-width:100%;width:min(100%,560px)}.focus-sound-controls select,.focus-sound-controls input{min-width:0;max-width:100%;width:100%}.focus-sound-state{font-size:11px;color:var(--muted2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:860px){.appearance-control{width:100%}.ambient-controls{grid-template-columns:1fr}.focus-sound-controls{grid-template-columns:minmax(0,1fr) minmax(0,100px);}.focus-sound-controls button{justify-self:start}.focus-sound-state{grid-column:1 / -1}}
 @media (max-width:620px){.ambient-control{grid-template-columns:auto minmax(0,1fr) 42px}.focus-sound-controls{grid-template-columns:1fr 90px}.focus-sound-controls button{width:100%}}
@@ -6858,7 +6863,8 @@ const betaAck=()=>{try{return localStorage.getItem(BETA_KEY)==='1'}catch(e){retu
 function acceptBeta(){try{safeStorageSet(BETA_KEY,'1','Beta acknowledgement');localStorage.setItem('astralsurge.legal.ack.v1',JSON.stringify({version:'2026-10-07',at:Date.now(),scope:'privacy-terms-risk-acknowledgement'}))}catch(e){}if(isMinimalMode())startMinimalExpiryTimer();render()}
 function showBeta(){try{localStorage.removeItem(BETA_KEY);localStorage.removeItem('astralsurge.legal.ack.v1')}catch(e){}render()}
 /* ===== Ambient atmosphere layer ===== */
-const AMBIENT_TYPES=['Stars','Snow','Cosmic Dust','Night Drift','Fireflies','Rain','Bubbles','Petals','Aurora','Off'];
+const AMBIENT_TYPES=['Stars','Snow','Cosmic Dust','Night Drift','Fireflies','Rain','Bubbles','Petals','Aurora','Sakura Lake','Tsushima Wind','Off'];
+const AMBIENT_SCENES=['Sakura Lake','Tsushima Wind'];
 let __ambientRaf=0,__ambientLast=0,__ambientW=0,__ambientH=0,__ambientParticles=[],__ambientCtx=null;
 function ambientStrength(){return Math.max(10,Math.min(90,Number(state.settings.ambientStrength||45)))}
 function ambientOpacity(){return Math.max(10,Math.min(90,Number(state.settings.ambientOpacity||18)))}
@@ -6867,9 +6873,11 @@ function prefersReducedMotion(){return !!window.matchMedia?.('(prefers-reduced-m
 function ambientSetup(){
  const c=document.getElementById('ambient-canvas');if(!c)return;
  const type=ambientType();
+ const scene=AMBIENT_SCENES.includes(type);
  cancelAnimationFrame(__ambientRaf);__ambientRaf=0;
- c.style.opacity=(ambientOpacity()/100).toFixed(2);
- if(type==='Off'){c.style.display='none';__ambientCtx=null;return}
+ c.classList.toggle('scene',scene);document.documentElement.toggleAttribute('data-scene',scene);
+ c.style.opacity=scene?'1':(ambientOpacity()/100).toFixed(2);
+ if(type==='Off'){c.style.display='none';__ambientCtx=null;document.documentElement.removeAttribute('data-scene');return}
  c.style.display='block';
  const dpr=Math.min(window.devicePixelRatio||1,2);
  const w=Math.max(1,Math.round(window.innerWidth)),h=Math.max(1,Math.round(window.innerHeight));
@@ -6959,6 +6967,79 @@ function drawSpecial(type,ctx,W,H,t,k,light){
  }
  ctx.globalAlpha=1;
 }
+/* Scenes: full-canvas backdrops behind the content. Sakura Lake: dusk over still water with falling petals. Tsushima Wind: gold haze, wind streaks and drifting leaves over grass. */
+function sceneSky(ctx,W,H,stops){const g=ctx.createLinearGradient(0,0,0,H);stops.forEach(([o,c])=>g.addColorStop(o,c));ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+function drawSakuraLake(ctx,W,H,t,k){
+ const hz=H*.56,u=Math.min(W,H);
+ sceneSky(ctx,W,H,[[0,'#140f2c'],[.35,'#2d1f4f'],[.62,'#8a4f6e'],[.78,'#e7907e'],[1,'#f3c59a']]);
+ // sun
+ const sx=W*.68,sy=hz-H*.13,sr=u*.075;
+ const sg=ctx.createRadialGradient(sx,sy,sr*.2,sx,sy,sr*3.2);
+ sg.addColorStop(0,'rgba(255,236,214,.95)');sg.addColorStop(.35,'rgba(255,190,170,.35)');sg.addColorStop(1,'rgba(255,190,170,0)');
+ ctx.fillStyle=sg;ctx.beginPath();ctx.arc(sx,sy,sr*3.2,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='rgba(255,240,226,.95)';ctx.beginPath();ctx.arc(sx,sy,sr,0,Math.PI*2);ctx.fill();
+ // far hills, then near hills
+ const ridge=(base,amp,fq,col,ph)=>{ctx.beginPath();ctx.moveTo(0,H);for(let x=0;x<=W+10;x+=10){const y=base+Math.sin(x/W*fq+ph)*amp+Math.sin(x/W*fq*2.3+ph*1.7)*amp*.35;ctx.lineTo(x,y)}ctx.lineTo(W,H);ctx.closePath();ctx.fillStyle=col;ctx.fill()};
+ ridge(hz-H*.06,H*.03,5,'rgba(72,44,94,.7)',1.2);
+ ridge(hz-H*.01,H*.02,3.4,'rgba(40,24,58,.9)',3.1);
+ // lake
+ const lg=ctx.createLinearGradient(0,hz,0,H);lg.addColorStop(0,'#3b2a5c');lg.addColorStop(.5,'#1d1538');lg.addColorStop(1,'#0c0820');
+ ctx.fillStyle=lg;ctx.fillRect(0,hz,W,H-hz);
+ // sun reflection and ripples
+ ctx.fillStyle='rgba(255,226,206,.5)';
+ for(let i=0;i<14;i++){const y=hz+4+i*((H-hz)/14),w=sr*(2.6-i*.14)*(1+.08*Math.sin(t*.9+i));ctx.fillRect(sx-w/2+Math.sin(t*.7+i)*3,y,w,1.4)}
+ ctx.strokeStyle='rgba(255,220,200,.13)';ctx.lineWidth=1;
+ for(let i=0;i<9;i++){const y=hz+12+i*((H-hz)/10);ctx.beginPath();for(let x=0;x<=W;x+=20){const yy=y+Math.sin(x*.02+t*1.1+i)*1.6;x?ctx.lineTo(x,yy):ctx.moveTo(x,yy)}ctx.stroke()}
+ // torii gate on the far bank
+ const tx=W*.16,tb=hz+H*.005,tw=u*.16,th=u*.1;
+ ctx.fillStyle='rgba(18,10,30,.92)';
+ ctx.fillRect(tx-tw/2,tb-th,tw,th*.09);ctx.fillRect(tx-tw*.42,tb-th*.86,tw*.84,th*.07);
+ ctx.fillRect(tx-tw*.36,tb-th*.8,tw*.07,th*.8);ctx.fillRect(tx+tw*.29,tb-th*.8,tw*.07,th*.8);
+ // petals
+ for(const p of __ambientParticles){
+  p.y+=(p.speed*16+5)*k;p.x+=(Math.sin(t*.9+p.phase)*.6+p.drift*1.2)*k;p.rot+=p.vr*k;
+  if(p.y>H+12){p.y=-12;p.x=Math.random()*W}
+  if(p.x>W+12)p.x=-12;if(p.x<-12)p.x=W+12;
+  const sz=p.r*3.2*p.depth;
+  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);
+  ctx.fillStyle=`rgba(255,${180+Math.round(40*p.depth)},${200+Math.round(20*p.depth)},${(.5+.4*p.depth).toFixed(2)})`;
+  ctx.beginPath();ctx.ellipse(0,0,sz,sz*.55,0,0,Math.PI*2);ctx.fill();ctx.restore();
+ }
+}
+function drawTsushimaWind(ctx,W,H,t,k){
+ const u=Math.min(W,H);
+ sceneSky(ctx,W,H,[[0,'#0f0a05'],[.45,'#4a2c10'],[.72,'#b8702a'],[1,'#e9b15a']]);
+ // red sun and haze
+ const sx=W*.5,sy=H*.42,sr=u*.17;
+ const sg=ctx.createRadialGradient(sx,sy,sr*.3,sx,sy,sr*2.6);
+ sg.addColorStop(0,'rgba(255,168,84,.95)');sg.addColorStop(.4,'rgba(255,120,60,.35)');sg.addColorStop(1,'rgba(255,120,60,0)');
+ ctx.fillStyle=sg;ctx.beginPath();ctx.arc(sx,sy,sr*2.6,0,Math.PI*2);ctx.fill();
+ for(let i=0;i<3;i++){const hx=((t*12*(i+1)*.3)+i*W*.4)%(W+W*.6)-W*.3,hy=H*(.3+i*.16);const hg=ctx.createRadialGradient(hx,hy,0,hx,hy,W*.45);hg.addColorStop(0,'rgba(255,214,150,.09)');hg.addColorStop(1,'rgba(255,214,150,0)');ctx.fillStyle=hg;ctx.fillRect(0,0,W,H)}
+ // grass ridge that sways with the wind
+ const base=H*.8;
+ ctx.beginPath();ctx.moveTo(0,H);
+ for(let x=0;x<=W+8;x+=8){const y=base+Math.sin(x*.012+t*.8)*u*.012+Math.sin(x*.031-t*1.3)*u*.006;ctx.lineTo(x,y)}
+ ctx.lineTo(W,H);ctx.closePath();ctx.fillStyle='rgba(12,8,4,.92)';ctx.fill();
+ // wind streaks and leaves
+ ctx.lineCap='round';
+ for(let i=0;i<__ambientParticles.length;i++){
+  const p=__ambientParticles[i];
+  if(i%4===0){
+   // leaf
+   p.x+=(p.speed*40+10)*k;p.y+=Math.sin(t*1.4+p.phase)*.5*k+p.speed*4*k;p.rot+=p.vr*6*k;
+   if(p.x>W+12){p.x=-12;p.y=Math.random()*H*.75}
+   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);
+   ctx.fillStyle=`rgba(232,170,72,${(.55+.35*p.depth).toFixed(2)})`;
+   ctx.beginPath();ctx.ellipse(0,0,p.r*2.6,p.r*1.1,0,0,Math.PI*2);ctx.fill();ctx.restore();
+  }else{
+   // gold streak
+   const len=(14+p.depth*26);p.x+=(p.speed*70+18)*p.depth*k;
+   if(p.x>W+len){p.x=-len;p.y=Math.random()*H*.8}
+   ctx.strokeStyle=`rgba(255,226,150,${(.12+.22*p.depth).toFixed(2)})`;ctx.lineWidth=.8+p.depth*.6;
+   ctx.beginPath();ctx.moveTo(p.x-len,p.y);ctx.lineTo(p.x,p.y-len*.08);ctx.stroke();
+  }
+ }
+}
 function drawAmbient(type,t,dt){
  const ctx=__ambientCtx;if(!ctx)return;
  const W=__ambientW,H=__ambientH,k=dt/16.7,light=document.documentElement.getAttribute('data-theme')==='light';
@@ -6966,6 +7047,8 @@ function drawAmbient(type,t,dt){
  if(type==='Aurora'){drawAurora(ctx,W,H,t,light);return}
  if(type==='Rain'){drawRain(ctx,W,H,k,light);return}
  if(type==='Fireflies'||type==='Bubbles'||type==='Petals'){drawSpecial(type,ctx,W,H,t,k,light);return}
+ if(type==='Sakura Lake'){drawSakuraLake(ctx,W,H,t,k);return}
+ if(type==='Tsushima Wind'){drawTsushimaWind(ctx,W,H,t,k);return}
  ctx.fillStyle=light?'#3b4659':'#ffffff';
  for(const p of __ambientParticles){
   let alpha;
