@@ -7180,17 +7180,30 @@ function drawTsushimaNight(ctx,W,H,t,k){
  const sg=ctx.createLinearGradient(0,0,0,waterY);
  sg.addColorStop(0,'#0b1316');sg.addColorStop(.55,'#131f22');sg.addColorStop(1,'#1d2b2c');
  ctx.fillStyle=sg;ctx.fillRect(0,0,W,H);
- // stars (soft twinkle) and a few petals drifting down
+ // wind: fast leaves and pale streaks across the sky, slow petals, and twinkling stars
  for(let i=0;i<__ambientParticles.length;i++){
-  const p=__ambientParticles[i];
-  if(i%3===0){
-   p.y+=(p.speed*6+1.5)*k;p.x+=(Math.sin(t*.7+p.phase)*.3+p.drift*.4)*k;p.rot+=p.vr*k;
-   if(p.y>waterY){p.y=-10;p.x=Math.random()*W}
+  const p=__ambientParticles[i],m=i%6;
+  if(m===0||m===3){
+   // fast leaf, carried by the wind
+   p.x+=(p.speed*46+12)*k;p.y+=Math.sin(t*1.4+p.phase)*.5*k+p.speed*3*k;p.rot+=p.vr*7*k;
+   if(p.x>W+12){p.x=-12;p.y=Math.random()*waterY*.85}
    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);
-   ctx.fillStyle=tsuS([214,196,160],.28+.12*p.depth);ctx.beginPath();ctx.ellipse(0,0,p.r*2.2,p.r*1.2,0,0,Math.PI*2);ctx.fill();ctx.restore();
-  }else{
+   ctx.fillStyle=tsuS([205,164,96],.3+.3*p.depth);ctx.beginPath();ctx.ellipse(0,0,p.r*2.6,p.r*1.1,0,0,Math.PI*2);ctx.fill();ctx.restore();
+  }else if(m===1){
+   // pale wind streak
+   const len=14+p.depth*24;p.x+=(p.speed*70+18)*p.depth*k;
+   if(p.x>W+len){p.x=-len;p.y=Math.random()*waterY*.85}
+   ctx.strokeStyle=tsuS([226,220,190],.1+.16*p.depth);ctx.lineWidth=.8+p.depth*.5;
+   ctx.beginPath();ctx.moveTo(p.x-len,p.y);ctx.lineTo(p.x,p.y-len*.06);ctx.stroke();
+  }else if(m===2||m===5){
+   // stars
    const a=.25+.45*(.5+.5*Math.sin(t*p.tw+p.phase));
    ctx.fillStyle=tsuS([232,224,200],a*.7);ctx.beginPath();ctx.arc(p.x,p.y,p.r*.8,0,Math.PI*2);ctx.fill();
+  }else{
+   // slow petal drifting down
+   p.y+=(p.speed*6+1.5)*k;p.x+=(Math.sin(t*.7+p.phase)*.3+p.drift*.4)*k;
+   if(p.y>waterY){p.y=-10;p.x=Math.random()*W}
+   ctx.fillStyle=tsuS([214,196,160],.26+.12*p.depth);ctx.beginPath();ctx.ellipse(p.x,p.y,p.r*2.2,p.r*1.2,0,0,Math.PI*2);ctx.fill();
   }
  }
  // moon with a soft halo
