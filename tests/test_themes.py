@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 URL = os.environ.get("ASOS_URL", "http://127.0.0.1:8765/index.html")
 results = []
 
-THEMES = ["Dark", "Light", "Reading", "Night", "Contrast", "Ocean", "Forest", "Sakura", "Desert", "Midnight", "Paper", "Glacier", "Auto"]
+THEMES = ["Dark", "Light", "Reading", "Night", "Contrast", "Ocean", "Forest", "Sakura", "Desert", "Midnight", "Paper", "Glacier", "Tsushima", "Auto"]
 # name -> (base mode, palette attr or None, body background rgb, accent hex, theme-color)
 EXPECT = {
     "Dark": ("dark", None, (12, 14, 17), "#9d88ff", None),
@@ -25,6 +25,7 @@ EXPECT = {
     "Midnight": ("dark", "midnight", (10, 10, 31), "#a99bff", "#0a0a1f"),
     "Paper": ("light", "paper", (247, 244, 236), "#3b6e5c", "#f7f4ec"),
     "Glacier": ("light", "glacier", (238, 246, 251), "#1f7aa8", "#eef6fb"),
+    "Tsushima": ("dark", "tsushima", (18, 26, 26), "#d2aa68", "#121a1a"),
 }
 
 
@@ -75,7 +76,7 @@ def run():
         page.evaluate("() => setNav('settings')")
         page.wait_for_timeout(300)
         options = page.locator("select[onchange*=\"setSetting('theme'\"] option").all_inner_texts()
-        check("theme picker lists all eight options in order", options == THEMES, str(options))
+        check("theme picker lists every option in order", options == THEMES, str(options))
         ctx.close()
 
         # 2. Each theme applies its mode, palette, accent and colours, with AA text contrast.
