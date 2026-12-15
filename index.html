@@ -7037,15 +7037,6 @@ function drawSpecial(type,ctx,W,H,t,k,light){
    if(p.y<-12){p.y=H+12;p.x=Math.random()*W}
    ctx.strokeStyle=light?'rgba(30,90,130,1)':'rgba(170,230,255,1)';ctx.lineWidth=1;
    ctx.globalAlpha=Math.max(0,Math.min(1,.3+p.a*.35));ctx.beginPath();ctx.arc(p.x,p.y,p.r*2.4,0,Math.PI*2);ctx.stroke();
-  }else if(type==='Wind Leaves'){ // gusty sideways leaves; no scenery, so it sits on any theme
-   const gust=.55+.45*Math.sin(t*.22)+.25*Math.sin(t*.61+p.phase);
-   const falling=p.a<.4;p.x+=(p.speed*16+2.2)*Math.max(.2,gust)*k;p.y+=(falling?(p.speed*9+1.6):(Math.sin(t*1.6+p.phase)*.9+p.drift*.8-.4))*k;p.rot+=p.vr*4*k;
-   if(p.x>W+14){p.x=-14;p.y=Math.random()*H}
-   if(p.y>H+12)p.y=-12;if(p.y<-12)p.y=H+12;
-   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot+Math.sin(t*2+p.phase)*.4);
-   ctx.fillStyle=light?'rgba(70,108,58,1)':(p.a>.5?'rgba(170,200,120,1)':'rgba(214,176,96,1)');
-   ctx.globalAlpha=Math.max(.15,Math.min(.8,.25+p.a*.5));
-   ctx.beginPath();ctx.ellipse(0,0,p.r*3.4,p.r*1.3,0,0,Math.PI*2);ctx.fill();ctx.restore();
   }else if(type==='Cherry Blossom'){ // five-petal blossoms that sway and tumble down
    p.y+=(p.speed*2.6+.45)*k;p.x+=(Math.sin(t*.8+p.phase)*.9+p.drift*.7)*k;p.rot+=p.vr*k;
    if(p.y>H+14){p.y=-14;p.x=Math.random()*W}
@@ -7461,13 +7452,32 @@ function drawTornado(ctx,W,H,t,k,light){
  }
  ctx.globalAlpha=1;
 }
+function drawTsushimaLeaves(ctx,W,H,t,k){
+ // The same leaf and wind-streak motion as the Tsushima Night sky, without the scene behind it.
+ for(let i=0;i<__ambientParticles.length;i++){
+  const p=__ambientParticles[i],m=i%6;
+  if(m===0||m===3){
+   p.x+=(p.speed*46+12)*k;p.y+=Math.sin(t*1.4+p.phase)*.5*k+p.speed*3*k;p.rot+=p.vr*7*k;
+   if(p.x>W+12){p.x=-12;p.y=Math.random()*H*.85}
+   if(p.y>H+12)p.y=-12;
+   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);
+   ctx.fillStyle=tsuS([205,164,96],.3+.3*p.depth);ctx.beginPath();ctx.ellipse(0,0,p.r*2.6,p.r*1.1,0,0,Math.PI*2);ctx.fill();ctx.restore();
+  }else if(m===1){
+   const len=14+p.depth*24;p.x+=(p.speed*70+18)*p.depth*k;
+   if(p.x>W+len){p.x=-len;p.y=Math.random()*H*.85}
+   ctx.strokeStyle=tsuS([226,220,190],.1+.16*p.depth);ctx.lineWidth=.8+p.depth*.5;
+   ctx.beginPath();ctx.moveTo(p.x-len,p.y);ctx.lineTo(p.x,p.y-len*.06);ctx.stroke();
+  }
+ }
+ ctx.globalAlpha=1;
+}
 function drawAmbient(type,t,dt){
  const ctx=__ambientCtx;if(!ctx)return;
  const W=__ambientW,H=__ambientH,k=dt/16.7,light=document.documentElement.getAttribute('data-theme')==='light';
  ctx.clearRect(0,0,W,H);
  if(type==='Aurora'){drawAurora(ctx,W,H,t,light);return}
  if(type==='Rain'){drawRain(ctx,W,H,k,light);return}
- if(type==='Thunderstorm'){drawThunderstorm(ctx,W,H,t,k,light);return}if(type==='Sea Cyclone'){drawSeaCyclone(ctx,W,H,t,k,light);return}if(type==='Tornado'){drawTornado(ctx,W,H,t,k,light);return}if(type==='Fireflies'||type==='Bubbles'||type==='Petals'||type==='Cherry Blossom'||type==='Dandelion'||type==='Wind Leaves'){drawSpecial(type,ctx,W,H,t,k,light);return}
+ if(type==='Thunderstorm'){drawThunderstorm(ctx,W,H,t,k,light);return}if(type==='Sea Cyclone'){drawSeaCyclone(ctx,W,H,t,k,light);return}if(type==='Tornado'){drawTornado(ctx,W,H,t,k,light);return}if(type==='Wind Leaves'){drawTsushimaLeaves(ctx,W,H,t,k);return}if(type==='Fireflies'||type==='Bubbles'||type==='Petals'||type==='Cherry Blossom'||type==='Dandelion'){drawSpecial(type,ctx,W,H,t,k,light);return}
  if(type==='Sakura Lake'){drawSakuraLake(ctx,W,H,t,k);return}
  if(type==='Tsushima Wind'){drawTsushimaWind(ctx,W,H,t,k);return}
  if(type==='Tsushima Night'){drawTsushimaNight(ctx,W,H,t,k);return}
