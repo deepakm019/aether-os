@@ -6909,17 +6909,51 @@ const betaAck=()=>{try{return localStorage.getItem(BETA_KEY)==='1'}catch(e){retu
 function acceptBeta(){try{safeStorageSet(BETA_KEY,'1','Beta acknowledgement');localStorage.setItem('astralsurge.legal.ack.v1',JSON.stringify({version:'2026-10-07',at:Date.now(),scope:'privacy-terms-risk-acknowledgement'}))}catch(e){}if(isMinimalMode())startMinimalExpiryTimer();render()}
 function showBeta(){try{localStorage.removeItem(BETA_KEY);localStorage.removeItem('astralsurge.legal.ack.v1')}catch(e){}render()}
 /* ===== Ambient atmosphere layer ===== */
-const AMBIENT_TYPES=['Stars','Snow','Cosmic Dust','Night Drift','Fireflies','Rain','Bubbles','Petals','Cherry Blossom','Dandelion','Wind Leaves','Aurora','Sakura Lake','Tsushima Wind','Tsushima Night','Desert Wind','Desert Night','Off'];
+const AMBIENT_TYPES=['Stars','Snow','Cosmic Dust','Night Drift','Fireflies','Rain','Bubbles','Petals','Cherry Blossom','Dandelion','Wind Leaves','Thunderstorm','Sea Cyclone','Tornado','Aurora','Sakura Lake','Tsushima Wind','Tsushima Night','Desert Wind','Desert Night','Off'];
 const AMBIENT_SCENES=['Sakura Lake','Tsushima Wind','Tsushima Night','Desert Wind','Desert Night'];
 let __ambientRaf=0,__ambientLast=0,__ambientW=0,__ambientH=0,__ambientParticles=[],__ambientCtx=null;
 function ambientStrength(){return Math.max(10,Math.min(90,Number(state.settings.ambientStrength||45)))}
 function ambientOpacity(){return Math.max(10,Math.min(90,Number(state.settings.ambientOpacity||18)))}
 function ambientType(){return AMBIENT_TYPES.includes(state.settings.ambientEffect)?state.settings.ambientEffect:'Tsushima Night'}
 function prefersReducedMotion(){return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches}
+/* Ambient sound: generated on the device with Web Audio (no files, no network). Plays only for effects that have a matching sound. */
+const AMBIENT_SOUND={'Wind Leaves':'wind','Thunderstorm':'storm','Sea Cyclone':'sea','Tornado':'tornado'};
+let __ambSnd=null,__ambCtx=null,__thFlashAt=-99,__thNext=4,__thBolt=null;
+function noiseBuffer(ctx){const len=ctx.sampleRate*2;const b=ctx.createBuffer(1,len,ctx.sampleRate);const d=b.getChannelData(0);let last=0;for(let i=0;i<len;i++){last=(last+.02*(Math.random()*2-1))/1.02;d[i]=last*3.5}return b}
+function stopAmbientSound(){const s=__ambSnd;if(!s)return;clearTimeout(s.timer);s.nodes.forEach(n=>{try{n.stop()}catch(e){}});__ambSnd=null}
+function thunderStrike(s){const ctx=s.ctx,t=ctx.currentTime;const src=ctx.createBufferSource();src.buffer=noiseBuffer(ctx);const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=150;const g=ctx.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.12);g.gain.exponentialRampToValueAtTime(.0001,t+3.2);src.connect(f);f.connect(g);g.connect(s.master);src.start(t);src.stop(t+3.3);const c=ctx.createBufferSource();c.buffer=noiseBuffer(ctx);const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=1200;const cg=ctx.createGain();cg.gain.setValueAtTime(.0001,t);cg.gain.exponentialRampToValueAtTime(.35,t+.004);cg.gain.exponentialRampToValueAtTime(.0001,t+.14);c.connect(hp);hp.connect(cg);cg.connect(s.master);c.start(t);c.stop(t+.2)}
+function startAmbientSound(type){
+ const kind=AMBIENT_SOUND[type];
+ if(!kind||state.settings.ambientSound==='Off'){stopAmbientSound();return}
+ if(__ambSnd&&__ambSnd.type===type)return;
+ stopAmbientSound();
+ const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+ try{
+  const ctx=__ambCtx||(__ambCtx=new AC());
+  if(ctx.state==='suspended')ctx.resume();
+  const master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination);
+  master.gain.linearRampToValueAtTime(.12,ctx.currentTime+1.5);
+  const src=ctx.createBufferSource();src.buffer=noiseBuffer(ctx);src.loop=true;
+  const filt=ctx.createBiquadFilter();const amp=ctx.createGain();
+  const cfg={wind:{t:'bandpass',f:700,q:.6,lf:.13,ld:.6},storm:{t:'lowpass',f:2200,q:.4,lf:.09,ld:.25},sea:{t:'lowpass',f:900,q:.5,lf:.07,ld:.6},tornado:{t:'lowpass',f:260,q:.9,lf:.05,ld:.5}}[kind];
+  filt.type=cfg.t;filt.frequency.value=cfg.f;filt.Q.value=cfg.q;
+  amp.gain.value=.6;
+  const lfo=ctx.createOscillator(),lg=ctx.createGain();lfo.frequency.value=cfg.lf;lg.gain.value=.35*cfg.ld;lfo.connect(lg);lg.connect(amp.gain);
+  const sweep=ctx.createOscillator(),sg=ctx.createGain();sweep.frequency.value=cfg.lf*.7;sg.gain.value=cfg.f*.4;sweep.connect(sg);sg.connect(filt.frequency);
+  src.connect(filt);filt.connect(amp);amp.connect(master);
+  const nodes=[src,lfo,sweep];
+  lfo.start();sweep.start();src.start();
+  if(kind==='tornado'){const o=ctx.createOscillator(),og=ctx.createGain();o.type='sine';o.frequency.value=38;og.gain.value=.25;o.connect(og);og.connect(master);o.start();nodes.push(o)}
+  const s={ctx,master,nodes,timer:0,type};
+  __ambSnd=s;
+ }catch(e){__ambSnd=null}
+}
+document.addEventListener('pointerdown',()=>{try{if(__ambSnd&&__ambSnd.ctx.state==='suspended')__ambSnd.ctx.resume()}catch(e){}},{passive:true});
 function ambientSetup(){
  const c=document.getElementById('ambient-canvas');if(!c)return;
  const type=ambientType();
  const scene=AMBIENT_SCENES.includes(type);
+ if(type==='Off')stopAmbientSound();else startAmbientSound(type);
  cancelAnimationFrame(__ambientRaf);__ambientRaf=0;
  c.classList.toggle('scene',scene);document.documentElement.toggleAttribute('data-scene',scene);
  c.style.opacity=scene?'1':(ambientOpacity()/100).toFixed(2);
@@ -7005,7 +7039,7 @@ function drawSpecial(type,ctx,W,H,t,k,light){
    ctx.globalAlpha=Math.max(0,Math.min(1,.3+p.a*.35));ctx.beginPath();ctx.arc(p.x,p.y,p.r*2.4,0,Math.PI*2);ctx.stroke();
   }else if(type==='Wind Leaves'){ // gusty sideways leaves; no scenery, so it sits on any theme
    const gust=.55+.45*Math.sin(t*.22)+.25*Math.sin(t*.61+p.phase);
-   p.x+=(p.speed*9+1.1)*Math.max(.15,gust)*k;p.y+=(Math.sin(t*1.1+p.phase)*.6+p.drift*.8+.3)*k;p.rot+=p.vr*2.4*k;
+   const falling=p.a<.4;p.x+=(p.speed*16+2.2)*Math.max(.2,gust)*k;p.y+=(falling?(p.speed*9+1.6):(Math.sin(t*1.6+p.phase)*.9+p.drift*.8-.4))*k;p.rot+=p.vr*4*k;
    if(p.x>W+14){p.x=-14;p.y=Math.random()*H}
    if(p.y>H+12)p.y=-12;if(p.y<-12)p.y=H+12;
    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot+Math.sin(t*2+p.phase)*.4);
@@ -7375,13 +7409,65 @@ function drawDesert(ctx,W,H,t,k,night){
  vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,`rgba(0,0,0,${(.25+.15*n).toFixed(2)})`);
  ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
 }
+function makeBolt(W,H){const pts=[];let x=W*(.2+Math.random()*.6),y=-10;pts.push([x,y]);while(y<H*.75){y+=H*(.04+Math.random()*.05);x+=(Math.random()-.5)*W*.12;pts.push([x,y])}return pts}
+function drawThunderstorm(ctx,W,H,t,k,light){
+ if(t>__thNext){__thFlashAt=t;__thNext=t+5+Math.random()*10;__thBolt=makeBolt(W,H);if(__ambSnd&&__ambSnd.type==='Thunderstorm')thunderStrike(__ambSnd)}
+ const dt=t-__thFlashAt;
+ // Two quick pulses, like a real strike: a bright flash, a short dip, then a weaker second flash.
+ const p1=Math.max(0,1-dt*14),p2=dt>.14?Math.max(0,1-(dt-.14)*14)*.7:0;
+ const f=Math.max(p1,p2);
+ if(f>.01){ctx.globalAlpha=f*(light?.35:.45);ctx.fillStyle=light?'#c8d6f2':'#eef4ff';ctx.fillRect(0,0,W,H)}
+ if(dt<.3&&__thBolt){
+  ctx.globalAlpha=Math.min(1,f*1.2);ctx.strokeStyle=light?'#4a5f99':'#ffffff';ctx.lineWidth=2.2;
+  ctx.shadowColor=light?'rgba(120,150,230,.9)':'rgba(180,200,255,.95)';ctx.shadowBlur=14;
+  ctx.beginPath();__thBolt.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.stroke();ctx.shadowBlur=0;
+ }
+ ctx.strokeStyle=light?'rgba(40,60,90,1)':'rgba(190,210,240,1)';ctx.lineWidth=1;
+ for(const p of __ambientParticles){
+  p.y+=(p.speed*24+9)*k;p.x+=(p.drift*2+2.2)*k;
+  if(p.y>H+14){p.y=-14;p.x=Math.random()*W}
+  if(p.x>W+14)p.x=-14;
+  const L=8+p.depth*10;ctx.globalAlpha=Math.max(.15,Math.min(.6,.2+p.a*.45));
+  ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-L*.35,p.y-L);ctx.stroke();
+ }
+ ctx.globalAlpha=1;
+}
+function drawSeaCyclone(ctx,W,H,t,k,light){
+ const cx=W*.5,cy=H*.42,S=Math.min(W,H);
+ ctx.fillStyle=light?'rgba(30,110,130,1)':'rgba(190,245,255,1)';
+ for(const p of __ambientParticles){
+  p.depth-=.0018*k;if(p.depth<.08){p.depth=1.05+Math.random()*.2;p.rot=Math.random()*6.283}
+  const R=S*(.06+p.depth*.52);
+  p.rot+=(.9/(.4+p.depth))*.018*k;
+  const x=cx+Math.cos(p.rot)*R,y=cy+Math.sin(p.rot)*R*.42;
+  ctx.globalAlpha=Math.max(.15,Math.min(.75,(.2+p.a*.45)*(.5+p.depth*.4)));
+  ctx.beginPath();ctx.arc(x,y,p.r*1.1,0,Math.PI*2);ctx.fill();
+ }
+ ctx.globalAlpha=1;
+}
+function drawTornado(ctx,W,H,t,k,light){
+ const cx=W*.5,top=H*.06,bot=H*.9;
+ ctx.globalAlpha=.07;ctx.fillStyle=light?'#465264':'#c9d2e0';
+ ctx.beginPath();ctx.moveTo(cx-W*.03,top);ctx.lineTo(cx+W*.03,top);ctx.lineTo(cx+W*.26,bot);ctx.lineTo(cx-W*.26,bot);ctx.closePath();ctx.fill();
+ ctx.fillStyle=light?'rgba(70,80,95,1)':'rgba(215,220,230,1)';
+ for(const p of __ambientParticles){
+  p.depth+=.0025*k;if(p.depth>1.05){p.depth=.02+Math.random()*.1;p.rot=Math.random()*6.283}
+  const h=Math.min(1,p.depth),y=top+h*(bot-top);
+  const R=W*(.035+.22*h)*(.7+p.a*.5);
+  p.rot+=(.06+.09*(1-h))*k;
+  const x=cx+Math.cos(p.rot)*R,yy=y+Math.sin(p.rot)*R*.16;
+  ctx.globalAlpha=Math.max(.15,Math.min(.7,.2+p.a*.5));
+  ctx.beginPath();ctx.arc(x,yy,p.r*(.9+h*.8),0,Math.PI*2);ctx.fill();
+ }
+ ctx.globalAlpha=1;
+}
 function drawAmbient(type,t,dt){
  const ctx=__ambientCtx;if(!ctx)return;
  const W=__ambientW,H=__ambientH,k=dt/16.7,light=document.documentElement.getAttribute('data-theme')==='light';
  ctx.clearRect(0,0,W,H);
  if(type==='Aurora'){drawAurora(ctx,W,H,t,light);return}
  if(type==='Rain'){drawRain(ctx,W,H,k,light);return}
- if(type==='Fireflies'||type==='Bubbles'||type==='Petals'||type==='Cherry Blossom'||type==='Dandelion'||type==='Wind Leaves'){drawSpecial(type,ctx,W,H,t,k,light);return}
+ if(type==='Thunderstorm'){drawThunderstorm(ctx,W,H,t,k,light);return}if(type==='Sea Cyclone'){drawSeaCyclone(ctx,W,H,t,k,light);return}if(type==='Tornado'){drawTornado(ctx,W,H,t,k,light);return}if(type==='Fireflies'||type==='Bubbles'||type==='Petals'||type==='Cherry Blossom'||type==='Dandelion'||type==='Wind Leaves'){drawSpecial(type,ctx,W,H,t,k,light);return}
  if(type==='Sakura Lake'){drawSakuraLake(ctx,W,H,t,k);return}
  if(type==='Tsushima Wind'){drawTsushimaWind(ctx,W,H,t,k);return}
  if(type==='Tsushima Night'){drawTsushimaNight(ctx,W,H,t,k);return}
@@ -7422,7 +7508,7 @@ function setAmbientOpacity(value){const n=Math.max(10,Math.min(90,Number(value)|
 window.addEventListener('resize',()=>{clearTimeout(window.__ambientResize);window.__ambientResize=setTimeout(ambientSetup,180)});
 window.addEventListener('pageshow',()=>ambientSetup());
 window.addEventListener('orientationchange',()=>setTimeout(ambientSetup,250));
-window.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(__ambientRaf);__ambientRaf=0;stopFocusSound()}else ambientSetup()});
+window.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(__ambientRaf);__ambientRaf=0;stopFocusSound();stopAmbientSound()}else ambientSetup()});
 
 /* ===== Local concentration noise ===== */
 const SOUND_GROUPS=[['Nature',['Ocean breath','Gentle stream','Forest birds','Rain on leaves','Wind in trees','Night crickets','Crackling fire','Distant thunder']],['Noise',['White noise','Pink noise','Brown noise']],['Music',['Calm score','Dusk drone','Glass bells','Rain & pads']]];
@@ -7545,7 +7631,7 @@ function legalSummaryModal(){openModal(()=>`<div class="modal-inner"><div class=
 function betaScreen(){const rows=[['Local-first processing','Workspace content is processed in this browser. In this build, the main workspace is stored in browser IndexedDB first; the installed/PWA shell may also use browser cache storage.'],['Hosting & technical logs','This is a static client, not a cloud workspace. The hosting provider may still process technical access information such as IP logs under its own policies.'],['Security & encryption limits','Optional encrypted-vault mode is for stored-data protection. It cannot guarantee protection from a compromised device, browser profile, extension, malware, keylogger, or an unlocked session.'],['Backups & data loss','IndexedDB storage is compressed and designed to handle larger workspaces than localStorage. Browser storage can still be cleared, evicted, corrupted, quota-limited, or affected by software changes. Keep an export for anything you cannot recreate.'],['No professional or emergency use','The app is a personal productivity/tracking utility, not medical, financial, legal, security, records-management, or emergency advice or services.'],['Notifications are best-effort','Browser and operating-system suspension can delay or prevent background notification checks.']];return `<div class="page" style="max-width:900px;padding-top:6vh"><div class="eyebrow">First launch · legal acknowledgement</div><div class="h1" style="margin-top:8px">Before you use AstralSurge OS.</div><div class="lead">Please review the Privacy Notice and Terms before choosing a workspace. AstralSurge OS is a local-first static application: the operator does not provide a cloud workspace for your data, but browser, device, network, and hosting layers remain outside the app's control.</div><section class="section panel pad legal-section"><div class="legal-kicker">Required acknowledgement · 7 October 2026</div><h2 style="font-size:20px">Privacy, terms & risk acknowledgement</h2><p>I have read and understood the <button type="button" class="btn mini ghost" onclick="legalSummaryModal()" style="padding:2px 5px;min-height:26px;vertical-align:middle">Privacy Notice & Terms</button>. I understand that workspace data is stored locally in my browser, that technical data may still be processed by hosting/network/browser providers, that I am responsible for backups and protecting my device, and that the app is not guaranteed to be error-free, secure, continuously available, or suitable for professional or high-stakes decisions.</p><p>I understand and accept the applicable disclaimers and limitations of liability to the maximum extent permitted by law. Nothing in these terms removes rights or liabilities that cannot legally be excluded or limited.</p><label class="check" style="align-items:flex-start;margin-top:2px"><input id="beta-ack" type="checkbox" onchange="toggleBetaContinue(this.checked)" style="margin-top:2px"><span>I confirm that I have read, understood, and agree to the Privacy Notice & Terms for my use of this app.</span></label></section><section class="section grid grid-2"><div class="panel pad"><span class="chip accent">DEMO</span><h2 style="font-size:24px;margin:9px 0">Explore the system</h2><p class="muted-line">Starts with realistic tasks, budgets, habits, workouts, planner blocks and activity history.</p><div class="actions"><button id="beta-demo" class="btn primary" disabled onclick="acceptBeta()">Continue with demo</button></div></div><div class="panel pad"><span class="chip good">NEW</span><h2 style="font-size:24px;margin:9px 0">Start a new workspace</h2><p class="muted-line">Starts empty. Your data stays in this browser until you choose to export or back it up.</p><div class="actions"><button id="beta-new" class="btn" disabled onclick="startFreshWorkspace()">Start new workspace</button></div></div></section><details class="section panel" style="padding:16px"><summary style="cursor:pointer;font-weight:700">What this means in practice</summary><div class="list" style="margin-top:10px">${rows.map(r=>`<div class="row" style="padding:12px 0"><div class="row-main" style="white-space:normal"><div class="row-title" style="white-space:normal">${esc(r[0])}</div><div class="row-meta">${esc(r[1])}</div></div></div>`).join('')}</div></details></div>`}
 function freshWorkspace(){return {mode:'private',vault:{locked:false,encryptionEnabled:false,recoveryAvailable:true,lastBackup:null,lastCheckpoint:null},tasks:[],planner:[],habits:[],workouts:[],budgets:[],transactions:[],notes:[],goals:[],stories:[],decisions:[],wishlist:[],activities:[],groups:[],focus:{active:false,paused:false,taskId:null,seconds:1500,initial:1500,category:'Deep Work',startedAt:null},activity:{},habitLog:{},xp:0,level:1,streak:0,settings:{suggestions:'On',density:'Normal',hideAmounts:false,theme:'Tsushima',ambientEffect:'Tsushima Night',ambientStrength:45,ambientOpacity:18,focusSound:'Off',focusSoundVolume:10},dismissed:{},events:[],morningCheckins:{},dailyPlans:{},badges:[],weeklyReviews:{},reminders:[],retros:[],dayLog:{},dayWindows:{mealStart:'08:00',mealEnd:'20:00',workStart:'09:00',workEnd:'18:00',wakeTarget:'07:00',bedTarget:'23:00'},journal:{}}}
 function timeZoneOptions(){const zones=['UTC','Asia/Kolkata','Asia/Dubai','Asia/Singapore','Asia/Bangkok','Asia/Hong_Kong','Asia/Tokyo','Asia/Seoul','Asia/Jakarta','Asia/Kathmandu','Europe/London','Europe/Paris','Europe/Berlin','Europe/Moscow','Africa/Johannesburg','America/New_York','America/Chicago','America/Denver','America/Los_Angeles','America/Toronto','America/Vancouver','America/Sao_Paulo','Australia/Perth','Australia/Sydney','Pacific/Auckland'];const current=state.settings?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';if(!zones.includes(current))zones.unshift(current);return zones.map(z=>`<option value="${esc(z)}" ${z===current?'selected':''}>${esc(z.replace(/_/g,' '))}</option>`).join('')}
-function setSetting(key,value){if(key==='textColor'){if(value===''||value==null){delete state.settings.textColor;persist();applyTextColor('');render();return}if(!textColorValid(value))return;const ratio=contrastWithBg(value);if(ratio<4.5){toast('Too low contrast ('+ratio.toFixed(1)+':1). Pick a colour that is darker or lighter than the background.');previewTextColor(state.settings.textColor||'');render();return}state.settings.textColor=value.toLowerCase();persist();applyTextColor(state.settings.textColor);render();return}if(key==='panelOpacity'){const g=glassValues(value);state.settings.panelOpacity=g.p;persist();setGlass(g.p);render();return}if(key==='displayName'){state.settings.displayName=String(value??'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,40);persist();render();return}const allowed={autoSort:['On','Off'],habitReminders:['On','Off'],habitSound:['On','Off'],suggestions:['On','Reduced','Off'],density:['Minimal','Normal'],theme:themeChoices(),font:FONT_OPTIONS.map(x=>x[0])};if(key==='timezone'){try{new Intl.DateTimeFormat('en',{timeZone:value})}catch(e){return}}else if(!allowed[key]||!allowed[key].includes(value))return;state.settings[key]=value;persist();applyTypographyAndTimezone();render()}
+function setSetting(key,value){if(key==='ambientSound'){state.settings.ambientSound=value==='Off'?'Off':'On';persist();if(state.settings.ambientSound==='Off')stopAmbientSound();else ambientSetup();render();return}if(key==='textColor'){if(value===''||value==null){delete state.settings.textColor;persist();applyTextColor('');render();return}if(!textColorValid(value))return;const ratio=contrastWithBg(value);if(ratio<4.5){toast('Too low contrast ('+ratio.toFixed(1)+':1). Pick a colour that is darker or lighter than the background.');previewTextColor(state.settings.textColor||'');render();return}state.settings.textColor=value.toLowerCase();persist();applyTextColor(state.settings.textColor);render();return}if(key==='panelOpacity'){const g=glassValues(value);state.settings.panelOpacity=g.p;persist();setGlass(g.p);render();return}if(key==='displayName'){state.settings.displayName=String(value??'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,40);persist();render();return}const allowed={ambientSound:['On','Off'],autoSort:['On','Off'],habitReminders:['On','Off'],habitSound:['On','Off'],suggestions:['On','Reduced','Off'],density:['Minimal','Normal'],theme:themeChoices(),font:FONT_OPTIONS.map(x=>x[0])};if(key==='timezone'){try{new Intl.DateTimeFormat('en',{timeZone:value})}catch(e){return}}else if(!allowed[key]||!allowed[key].includes(value))return;state.settings[key]=value;persist();applyTypographyAndTimezone();render()}
 function applyTypographyAndTimezone(){const root=document.documentElement;root.dataset.font=state.settings?.font||'system';root.dataset.timezone=state.settings?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';applyScreenDensity()}
 function appDateTime(value,options={}){return new Date(value).toLocaleString('en-IN',{timeZone:state.settings?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',...options})}
 function toggleHideAmounts(){state.settings.hideAmounts=!state.settings.hideAmounts;persist();render()}
@@ -8516,6 +8602,7 @@ ${settingRow('Theme','Dark, light, or automatic system preference.',sel('Theme',
 ${settingRow('Font style','Choose a typeface for readability across the app.',sel('Font style','setSetting(\'font\',this.value)',FONT_OPTIONS,st.font||'system'))}
 ${settingRow('Density','Reduce secondary copy without hiding essential controls.',sel('Density','setSetting(\'density\',this.value)',[['Normal','Normal'],['Minimal','Minimal']],st.density||'Normal'))}
 ${settingRow('Text colour','Drag to pick a colour. Only colours with enough contrast are saved, so text stays readable.',`<div class="text-color-control"><input type="color" value="${textColorValid(st.textColor)?st.textColor:'#808080'}" aria-label="Text colour" oninput="previewTextColor(this.value)" onchange="setSetting('textColor',this.value)"><span id="text-color-note" class="quiet">${textColorValid(st.textColor)?'Custom colour':'Theme default'}</span><button class="btn mini" type="button" onclick="setSetting('textColor','')">Reset</button></div>`)}
+${settingRow('Ambient sound','Soft sound for the wind, storm, sea and tornado effects. Generated on this device.',sel('Ambient sound','setSetting(\'ambientSound\',this.value)',[['On','On'],['Off','Off']],st.ambientSound==='Off'?'Off':'On'))}
 ${settingRow('Panel opacity','Lower values let the scene show through the panels. 100 is solid. Applies to scene themes.',`<label class="opacity-control"><input type="range" min="40" max="100" step="5" value="${glassValues(st.panelOpacity).p}" aria-label="Panel opacity" oninput="previewPanelOpacity(this.value)" onchange="setSetting('panelOpacity',this.value)"><output id="panel-opacity-out">${glassValues(st.panelOpacity).p}%</output></label>`)}
 </section>
 ${appearancePanel()}
