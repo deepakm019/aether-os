@@ -1151,6 +1151,18 @@ button.glance-tile.tone-amber{border-top-color:#f59e0b}
 .today-hero .open-time-chip{display:inline-block}
 .today-more>summary{cursor:pointer;padding:12px 4px;font-weight:600;list-style-position:inside}
 @media(max-width:620px){.glance{gap:8px}.glance-n{font-size:22px}.glance-l{font-size:11px}}
+
+/* Final overrides (end of stylesheet): neutral hover for every theme, pointer devices only, so taps do not leave a dark hover stuck. Primary and accent buttons keep their own colours. */
+@media (hover:hover){
+html .btn:not(.primary):not(.accent):not(.danger):hover,html .icon-btn:hover,html .tab:hover,html .chip:not(.accent):hover,html .more-tile:hover,html .more-group>summary:hover,html .mobile-nav button:hover,html select:hover,html .panel:hover,html .habit-check:hover{background-color:color-mix(in srgb,var(--panel) 86%,var(--text) 14%)!important;color:var(--text)!important;border-color:var(--muted2)!important;box-shadow:none!important}
+html .entity-link:hover{color:var(--text)!important}
+}
+html .btn:not(.primary):active,html .more-tile:active,html .more-group>summary:active,html .mobile-nav button:active{background-color:color-mix(in srgb,var(--panel) 80%,var(--text) 20%)!important}
+@media (max-width:620px){
+html .topbar-left:has(#status-focus) .mobile-brand{display:none!important}
+html .topbar-left:has(#status-focus) .chip.accent{max-width:min(132px,34vw)!important;font-size:12px!important}
+html .topbar-left:has(#status-focus) .mobile-search{padding:0 10px!important}
+}
 </style>
 <style id="checkin-css">
 .checkin-card .ck-buttons{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
