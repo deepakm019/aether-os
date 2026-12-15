@@ -64,6 +64,9 @@ def open_app(browser, width=390, height=844):
         page.check("#beta-ack")
         page.click("#beta-demo")
         page.wait_for_timeout(300)
+    # The default is an animated scene, which covers the page colours these checks read.
+    page.evaluate("() => setAmbientEffect('Off')")
+    page.wait_for_timeout(100)
     return ctx, page, errors
 
 
@@ -142,9 +145,9 @@ def run():
         check("stored 'Reading' is kept", checks["reading"] == "Reading", str(checks))
         check("stored 'Night' is kept", checks["night"] == "Night", str(checks))
         check("stored 'Forest' is kept", checks["forest"] == "Forest", str(checks))
-        check("unknown theme falls back to Dark", checks["bogus"] == "Dark", str(checks))
-        check("markup-like theme value falls back to Dark", checks["script"] == "Dark", str(checks))
-        check("missing theme falls back to Dark", checks["missing"] == "Dark", str(checks))
+        check("unknown theme falls back to Tsushima", checks["bogus"] == "Tsushima", str(checks))
+        check("markup-like theme value falls back to Tsushima", checks["script"] == "Tsushima", str(checks))
+        check("missing theme falls back to Tsushima", checks["missing"] == "Tsushima", str(checks))
         ctx.close()
 
         browser.close()

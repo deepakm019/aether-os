@@ -32,6 +32,7 @@ def new_app(browser, width=390):
         page.check("#beta-ack")
         page.click("#beta-demo")
         page.wait_for_timeout(400)
+    page.evaluate("() => setAmbientEffect('Off')")  # the default scene would change the input colours checked here
     return ctx, page, errors
 
 

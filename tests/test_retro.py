@@ -73,8 +73,8 @@ def test_wins_improvements_and_actions_flow(app_server):
         page.wait_for_timeout(300)
         # Finishing the plan clears the wait and earns XP.
         _item(page, "Plan the sprint earlier").locator(".retro-check").click()
-        page.wait_for_timeout(300)
-        assert "+10 XP" in (page.locator("#toast").text_content() or "")
+        # Read the XP toast straight after the click: a habit reminder can replace it a moment later.
+        page.wait_for_function("() => (document.querySelector('#toast')||{}).textContent?.includes('+10 XP')", timeout=2000)
         ship = _item(page, "Ship CSV export")
         assert ship.locator(".chip.warn").count() == 0
         assert "1/2" in page.locator(".retro-stats div").nth(1).inner_text()

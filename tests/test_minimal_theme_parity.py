@@ -29,13 +29,15 @@ def test_minimal_matches_main_theme_and_font_and_returns_cleanly(app_server):
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
         page, errors = _open(browser, app_server)
-        page.evaluate("() => { setSetting('theme', 'Reading'); setSetting('font', 'nunito'); }")
+        page.evaluate("() => { setAmbientEffect('Off'); setSetting('theme', 'Reading'); setSetting('font', 'nunito'); }")
         page.wait_for_timeout(1200)  # let the normal workspace save
         normal = page.evaluate(LOOK)
         assert normal["bg"] == "rgb(244, 236, 216)", normal
 
         page.evaluate("() => switchMinimalMode('minimal')")
         page.wait_for_timeout(900)
+        page.evaluate("() => setAmbientEffect('Off')")  # the default scene would cover the page colours
+        page.wait_for_timeout(200)
         assert page.locator(".minimal-app").count() == 1
         minimal = page.evaluate(LOOK)
         assert minimal["minimal"] is True
@@ -45,6 +47,7 @@ def test_minimal_matches_main_theme_and_font_and_returns_cleanly(app_server):
         # A reload while in minimal mode must still show the same look.
         page.reload(wait_until="load")
         page.wait_for_selector(".minimal-app")
+        page.evaluate("() => setAmbientEffect('Off')")
         page.wait_for_timeout(600)
         reloaded = page.evaluate(LOOK)
         assert reloaded["bg"] == normal["bg"] and reloaded["font"] == normal["font"], reloaded
