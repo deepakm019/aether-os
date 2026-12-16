@@ -6909,7 +6909,7 @@ const betaAck=()=>{try{return localStorage.getItem(BETA_KEY)==='1'}catch(e){retu
 function acceptBeta(){try{safeStorageSet(BETA_KEY,'1','Beta acknowledgement');localStorage.setItem('astralsurge.legal.ack.v1',JSON.stringify({version:'2026-10-07',at:Date.now(),scope:'privacy-terms-risk-acknowledgement'}))}catch(e){}if(isMinimalMode())startMinimalExpiryTimer();render()}
 function showBeta(){try{localStorage.removeItem(BETA_KEY);localStorage.removeItem('astralsurge.legal.ack.v1')}catch(e){}render()}
 /* ===== Ambient atmosphere layer ===== */
-const AMBIENT_TYPES=['Stars','Snow','Cosmic Dust','Night Drift','Fireflies','Rain','Bubbles','Petals','Cherry Blossom','Dandelion','Wind Leaves','Thunderstorm','Sea Cyclone','Tornado','Aurora','Sakura Lake','Tsushima Wind','Tsushima Night','Desert Wind','Desert Night','Off'];
+const AMBIENT_TYPES=['Stars','Snow','Cosmic Dust','Night Drift','Fireflies','Rain','Bubbles','Petals','Cherry Blossom','Dandelion','Wind Leaves','Thunderstorm','Sea Cyclone','Tornado','Rain Storm','Aurora','Sakura Lake','Tsushima Wind','Tsushima Night','Desert Wind','Desert Night','Off'];
 const AMBIENT_SCENES=['Sakura Lake','Tsushima Wind','Tsushima Night','Desert Wind','Desert Night'];
 let __ambientRaf=0,__ambientLast=0,__ambientW=0,__ambientH=0,__ambientParticles=[],__ambientCtx=null;
 function ambientStrength(){return Math.max(10,Math.min(90,Number(state.settings.ambientStrength||45)))}
@@ -6917,11 +6917,12 @@ function ambientOpacity(){return Math.max(10,Math.min(90,Number(state.settings.a
 function ambientType(){return AMBIENT_TYPES.includes(state.settings.ambientEffect)?state.settings.ambientEffect:'Tsushima Night'}
 function prefersReducedMotion(){return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches}
 /* Ambient sound: generated on the device with Web Audio (no files, no network). Plays only for effects that have a matching sound. */
-const AMBIENT_SOUND={'Wind Leaves':'wind','Thunderstorm':'storm','Sea Cyclone':'sea','Tornado':'tornado'};
-let __ambSnd=null,__ambCtx=null,__thFlashAt=-99,__thNext=4,__thBolt=null;
+const AMBIENT_SOUND={'Wind Leaves':'wind','Thunderstorm':'storm','Sea Cyclone':'sea','Tornado':'tornado','Rain Storm':'rainstorm'};
+let __ambSnd=null,__ambCtx=null,__thFlashAt=-99,__thNext=4,__thBolt=null,__rsFlashAt=-99,__rsNext=3,__rsBolt=null;
 function noiseBuffer(ctx){const len=ctx.sampleRate*2;const b=ctx.createBuffer(1,len,ctx.sampleRate);const d=b.getChannelData(0);let last=0;for(let i=0;i<len;i++){last=(last+.02*(Math.random()*2-1))/1.02;d[i]=last*3.5}return b}
-function stopAmbientSound(){const s=__ambSnd;if(!s)return;clearTimeout(s.timer);s.nodes.forEach(n=>{try{n.stop()}catch(e){}});__ambSnd=null}
+function stopAmbientSound(){const s=__ambSnd;if(!s)return;clearTimeout(s.timer);clearTimeout(s.dropTimer);s.nodes.forEach(n=>{try{n.stop()}catch(e){}});__ambSnd=null}
 function thunderStrike(s){const ctx=s.ctx,t=ctx.currentTime;const src=ctx.createBufferSource();src.buffer=noiseBuffer(ctx);const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=150;const g=ctx.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.12);g.gain.exponentialRampToValueAtTime(.0001,t+3.2);src.connect(f);f.connect(g);g.connect(s.master);src.start(t);src.stop(t+3.3);const c=ctx.createBufferSource();c.buffer=noiseBuffer(ctx);const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=1200;const cg=ctx.createGain();cg.gain.setValueAtTime(.0001,t);cg.gain.exponentialRampToValueAtTime(.35,t+.004);cg.gain.exponentialRampToValueAtTime(.0001,t+.14);c.connect(hp);hp.connect(cg);cg.connect(s.master);c.start(t);c.stop(t+.2)}
+function scheduleDrops(s){s.dropTimer=setTimeout(()=>{if(__ambSnd!==s)return;const ctx=s.ctx,t=ctx.currentTime;const o=ctx.createBufferSource();o.buffer=s.buf;const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1500+Math.random()*2500;bp.Q.value=6;const g=ctx.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.05+Math.random()*.05,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+.05);o.connect(bp);bp.connect(g);g.connect(s.master);o.start(t,Math.random()*1.5);o.stop(t+.08);scheduleDrops(s)},40+Math.random()*220)}
 function startAmbientSound(type){
  const kind=AMBIENT_SOUND[type];
  if(!kind||state.settings.ambientSound==='Off'){stopAmbientSound();return}
@@ -6935,7 +6936,7 @@ function startAmbientSound(type){
   master.gain.linearRampToValueAtTime(.12,ctx.currentTime+1.5);
   const src=ctx.createBufferSource();src.buffer=noiseBuffer(ctx);src.loop=true;
   const filt=ctx.createBiquadFilter();const amp=ctx.createGain();
-  const cfg={wind:{t:'bandpass',f:700,q:.6,lf:.13,ld:.6},storm:{t:'lowpass',f:2200,q:.4,lf:.09,ld:.25},sea:{t:'lowpass',f:900,q:.5,lf:.07,ld:.6},tornado:{t:'lowpass',f:260,q:.9,lf:.05,ld:.5}}[kind];
+  const cfg={wind:{t:'bandpass',f:700,q:.6,lf:.13,ld:.6},storm:{t:'lowpass',f:2200,q:.4,lf:.09,ld:.25},sea:{t:'lowpass',f:900,q:.5,lf:.07,ld:.6},tornado:{t:'lowpass',f:260,q:.9,lf:.05,ld:.5},rainstorm:{t:'lowpass',f:3000,q:.5,lf:.11,ld:.3}}[kind];
   filt.type=cfg.t;filt.frequency.value=cfg.f;filt.Q.value=cfg.q;
   amp.gain.value=.6;
   const lfo=ctx.createOscillator(),lg=ctx.createGain();lfo.frequency.value=cfg.lf;lg.gain.value=.35*cfg.ld;lfo.connect(lg);lg.connect(amp.gain);
@@ -6944,8 +6945,9 @@ function startAmbientSound(type){
   const nodes=[src,lfo,sweep];
   lfo.start();sweep.start();src.start();
   if(kind==='tornado'){const o=ctx.createOscillator(),og=ctx.createGain();o.type='sine';o.frequency.value=38;og.gain.value=.25;o.connect(og);og.connect(master);o.start();nodes.push(o)}
-  const s={ctx,master,nodes,timer:0,type};
+  const s={ctx,master,nodes,timer:0,dropTimer:0,type,buf:null};
   __ambSnd=s;
+  if(kind==='rainstorm'){s.buf=noiseBuffer(ctx);scheduleDrops(s)}
  }catch(e){__ambSnd=null}
 }
 document.addEventListener('pointerdown',()=>{try{if(__ambSnd&&__ambSnd.ctx.state==='suspended')__ambSnd.ctx.resume()}catch(e){}},{passive:true});
@@ -7400,7 +7402,7 @@ function drawDesert(ctx,W,H,t,k,night){
  vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,`rgba(0,0,0,${(.25+.15*n).toFixed(2)})`);
  ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
 }
-function makeBolt(W,H){const pts=[];let x=W*(.2+Math.random()*.6),y=-10;pts.push([x,y]);while(y<H*.75){y+=H*(.04+Math.random()*.05);x+=(Math.random()-.5)*W*.12;pts.push([x,y])}return pts}
+function makeBolt(W,H,maxY=H*.75){const pts=[];let x=W*(.2+Math.random()*.6),y=-10;pts.push([x,y]);while(y<maxY){y+=H*(.04+Math.random()*.05);x+=(Math.random()-.5)*W*.12;pts.push([x,y])}return pts}
 function drawThunderstorm(ctx,W,H,t,k,light){
  if(t>__thNext){__thFlashAt=t;__thNext=t+5+Math.random()*10;__thBolt=makeBolt(W,H);if(__ambSnd&&__ambSnd.type==='Thunderstorm')thunderStrike(__ambSnd)}
  const dt=t-__thFlashAt;
@@ -7471,13 +7473,44 @@ function drawTsushimaLeaves(ctx,W,H,t,k){
  }
  ctx.globalAlpha=1;
 }
+function drawRainStorm(ctx,W,H,t,k,light){
+ // Frequent small flashes: a faint flash and a short bolt, with a thunder crack on the sound.
+ if(t>__rsNext){__rsFlashAt=t;__rsNext=t+2.5+Math.random()*2.5;__rsBolt=makeBolt(W,H,H*.4);if(__ambSnd&&__ambSnd.type==='Rain Storm')thunderStrike(__ambSnd)}
+ const dt=t-__rsFlashAt,f=Math.max(0,1-dt*16);
+ if(f>.01){ctx.globalAlpha=f*(light?.1:.16);ctx.fillStyle=light?'#c8d6f2':'#e8f0ff';ctx.fillRect(0,0,W,H)}
+ if(dt<.2&&__rsBolt){
+  ctx.globalAlpha=Math.min(1,f);ctx.strokeStyle=light?'#4a5f99':'#ffffff';ctx.lineWidth=1.2;
+  ctx.shadowColor=light?'rgba(120,150,230,.9)':'rgba(180,200,255,.95)';ctx.shadowBlur=8;
+  ctx.beginPath();__rsBolt.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.stroke();ctx.shadowBlur=0;
+ }
+ ctx.strokeStyle=light?'rgba(60,80,110,1)':'rgba(190,210,240,1)';ctx.lineWidth=1;
+ for(let i=0;i<__ambientParticles.length;i++){
+  const p=__ambientParticles[i];
+  if(i%4===0){
+   // wind leaf: the same motion as the Tsushima Night leaves
+   p.x+=(p.speed*46+12)*k;p.y+=Math.sin(t*1.4+p.phase)*.5*k+p.speed*3*k;p.rot+=p.vr*7*k;
+   if(p.x>W+12){p.x=-12;p.y=Math.random()*H*.85}
+   if(p.y>H+12)p.y=-12;
+   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);
+   ctx.fillStyle=tsuS([205,164,96],.3+.3*p.depth);ctx.beginPath();ctx.ellipse(0,0,p.r*2.6,p.r*1.1,0,0,Math.PI*2);ctx.fill();ctx.restore();
+  }else{
+   // rain, slanted by the wind
+   p.y+=(p.speed*22+9)*k;p.x+=(p.drift*2+5)*k;
+   if(p.y>H+14){p.y=-14;p.x=Math.random()*W}
+   if(p.x>W+14)p.x=-14;
+   const L=7+p.depth*9;ctx.globalAlpha=Math.max(.15,Math.min(.55,.2+p.a*.4));
+   ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-L*.5,p.y-L);ctx.stroke();
+  }
+ }
+ ctx.globalAlpha=1;
+}
 function drawAmbient(type,t,dt){
  const ctx=__ambientCtx;if(!ctx)return;
  const W=__ambientW,H=__ambientH,k=dt/16.7,light=document.documentElement.getAttribute('data-theme')==='light';
  ctx.clearRect(0,0,W,H);
  if(type==='Aurora'){drawAurora(ctx,W,H,t,light);return}
  if(type==='Rain'){drawRain(ctx,W,H,k,light);return}
- if(type==='Thunderstorm'){drawThunderstorm(ctx,W,H,t,k,light);return}if(type==='Sea Cyclone'){drawSeaCyclone(ctx,W,H,t,k,light);return}if(type==='Tornado'){drawTornado(ctx,W,H,t,k,light);return}if(type==='Wind Leaves'){drawTsushimaLeaves(ctx,W,H,t,k);return}if(type==='Fireflies'||type==='Bubbles'||type==='Petals'||type==='Cherry Blossom'||type==='Dandelion'){drawSpecial(type,ctx,W,H,t,k,light);return}
+ if(type==='Thunderstorm'){drawThunderstorm(ctx,W,H,t,k,light);return}if(type==='Sea Cyclone'){drawSeaCyclone(ctx,W,H,t,k,light);return}if(type==='Tornado'){drawTornado(ctx,W,H,t,k,light);return}if(type==='Wind Leaves'){drawTsushimaLeaves(ctx,W,H,t,k);return}if(type==='Rain Storm'){drawRainStorm(ctx,W,H,t,k,light);return}if(type==='Fireflies'||type==='Bubbles'||type==='Petals'||type==='Cherry Blossom'||type==='Dandelion'){drawSpecial(type,ctx,W,H,t,k,light);return}
  if(type==='Sakura Lake'){drawSakuraLake(ctx,W,H,t,k);return}
  if(type==='Tsushima Wind'){drawTsushimaWind(ctx,W,H,t,k);return}
  if(type==='Tsushima Night'){drawTsushimaNight(ctx,W,H,t,k);return}
