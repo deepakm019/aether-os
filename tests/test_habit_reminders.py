@@ -25,6 +25,7 @@ def test_habit_reminder_settings_persist(app_server):
         browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
         page, errors = _open(browser, app_server)
         page.evaluate("() => setNav('settings')")
+        page.evaluate("() => document.querySelectorAll('.more-group').forEach(d => d.open = true)")
         page.wait_for_timeout(300)
         reminders = page.locator('select[aria-label="Habit reminders"]')
         sound = page.locator('select[aria-label="Reminder sound"]')
@@ -34,6 +35,7 @@ def test_habit_reminder_settings_persist(app_server):
         page.wait_for_timeout(300)
         page.evaluate("() => setNav('today')")
         page.evaluate("() => setNav('settings')")
+        page.evaluate("() => document.querySelectorAll('.more-group').forEach(d => d.open = true)")
         page.wait_for_timeout(300)
         assert page.locator('select[aria-label="Habit reminders"]').input_value() == "Off"
         assert page.locator('select[aria-label="Reminder sound"]').input_value() == "Off"

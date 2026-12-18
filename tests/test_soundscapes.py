@@ -24,6 +24,7 @@ def _open_settings(browser, url, width=390, height=844):
         page.click("#beta-demo")
         page.wait_for_timeout(300)
     page.evaluate("() => setNav('settings')")
+    page.evaluate("() => document.querySelectorAll('.more-group').forEach(d => d.open = true)")
     page.wait_for_timeout(300)
     return page, errors
 

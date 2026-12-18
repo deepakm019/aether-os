@@ -77,6 +77,7 @@ def run():
         # 1. Settings offers every theme, in order.
         ctx, page, errors = open_app(browser)
         page.evaluate("() => setNav('settings')")
+        page.evaluate("() => document.querySelectorAll('.more-group').forEach(d => d.open = true)")
         page.wait_for_timeout(300)
         options = page.locator("select[onchange*=\"setSetting('theme'\"] option").all_inner_texts()
         check("theme picker lists every option in order", options == THEMES, str(options))

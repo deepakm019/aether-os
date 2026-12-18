@@ -62,3 +62,57 @@ def test_settings_fit_phone_widths(app_server):
             assert not errors, (width, errors)
             page.context.close()
         browser.close()
+
+
+def test_settings_groups_match_the_more_page(app_server):
+    """Each settings group is a collapsible row like the More page: Backup opens first, the rest start closed,
+    and each count matches the number of settings in the group, aligned in one column."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        for width in (390, 1440):
+            page, errors = _open(browser, app_server, width=width)
+            groups = page.evaluate(
+                """() => [...document.querySelectorAll('.more-group')].map(d => ({
+                     id: d.id, open: d.open,
+                     count: d.querySelector('.more-group-count').textContent.trim(),
+                     rows: d.querySelectorAll('.settings-group-body .row').length,
+                     right: Math.round(d.querySelector('.more-group-count').getBoundingClientRect().right)
+                   }))"""
+            )
+            assert [g["id"] for g in groups] == [
+                "set-backup", "set-profile", "set-look", "set-appearance", "set-tasks", "set-device", "set-privacy",
+            ], groups
+            assert groups[0]["open"] and not any(g["open"] for g in groups[1:]), groups
+            for g in groups:
+                assert g["count"] == str(g["rows"]), g
+            assert len({g["right"] for g in groups}) == 1, groups
+            assert not errors, errors
+            page.context.close()
+        browser.close()
+
+
+def test_jump_bar_opens_a_collapsed_group(app_server):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        page, errors = _open(browser, app_server)
+        assert not page.locator("#set-tasks").evaluate("d => d.open")
+        page.locator(".set-jump button", has_text="Tasks").click()
+        page.wait_for_timeout(900)
+        assert page.locator("#set-tasks").evaluate("d => d.open")
+        assert page.locator("#set-tasks").bounding_box()["y"] < 200
+        assert not errors, errors
+        browser.close()
+
+
+def test_open_group_stays_open_after_a_change(app_server):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        page, errors = _open(browser, app_server, width=1440)
+        page.locator("#set-tasks summary").click()
+        page.wait_for_timeout(200)
+        page.locator('select[aria-label="Habit reminders"]').select_option("Off")
+        page.wait_for_timeout(400)
+        assert page.locator("#set-tasks").evaluate("d => d.open")
+        assert page.locator('select[aria-label="Habit reminders"]').input_value() == "Off"
+        assert not errors, errors
+        browser.close()

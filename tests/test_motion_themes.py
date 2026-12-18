@@ -30,6 +30,7 @@ def test_new_palette_themes_apply(app_server):
         browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
         page, errors = _open(browser, app_server)
         page.evaluate("() => setNav('settings')")
+        page.evaluate("() => document.querySelectorAll('.more-group').forEach(d => d.open = true)")
         page.wait_for_timeout(200)
         sel = 'select[aria-label="Theme"]'
         if page.locator(sel).count() == 0:
@@ -50,6 +51,7 @@ def test_new_animations_draw(app_server):
         browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
         page, errors = _open(browser, app_server)
         page.evaluate("() => setNav('settings')")
+        page.evaluate("() => document.querySelectorAll('.more-group').forEach(d => d.open = true)")
         page.wait_for_timeout(200)
         sel = 'select[aria-label="Ambient atmosphere"]'
         for name in NEW_ANIMATIONS:

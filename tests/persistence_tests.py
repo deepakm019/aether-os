@@ -83,6 +83,7 @@ with sync_playwright() as p:
     ctx, page = new_app(browser, "A")
     acknowledge(page)
     nav(page, "settings")
+    page.evaluate("() => document.querySelectorAll('.more-group').forEach(d => d.open = true)")
     with page.expect_download() as dl:
         page.get_by_role("button", name="Back up", exact=True).first.click()
     backup_a = read_json(dl.value)
@@ -176,6 +177,7 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Save task").click()
     page.wait_for_timeout(400)
     nav(page, "settings")
+    page.evaluate("() => document.querySelectorAll('.more-group').forEach(d => d.open = true)")
     with page.expect_download() as dl:
         page.get_by_role("button", name="Export recovery").click()
     rec_text = open(dl.value.path(), encoding="utf-8").read()
@@ -216,6 +218,7 @@ with sync_playwright() as p:
     nav(page, "work")
     check("G4 correct passphrase unlocks", page.get_by_text("Finish proposal").count() >= 1)
     nav(page, "settings")
+    page.evaluate("() => document.querySelectorAll('.more-group').forEach(d => d.open = true)")
     with page.expect_download() as dl:
         page.get_by_role("button", name="Back up", exact=True).first.click()
     enc_text = open(dl.value.path(), encoding="utf-8").read()
@@ -266,6 +269,7 @@ with sync_playwright() as p:
     page.reload(wait_until="load"); page.wait_for_selector("#app"); page.wait_for_timeout(1200)
     check("I1 read-only mode announced", page.evaluate("window.__asosReadOnly===true"))
     nav(page, "settings")
+    page.evaluate("() => document.querySelectorAll('.more-group').forEach(d => d.open = true)")
     page.get_by_role("button", name="Hide amounts", exact=False).count()
     before = page.evaluate(READ_IDB)["raw"]
     page.locator(".row", has_text="Hide amounts").locator("button").first.click()
@@ -278,6 +282,7 @@ with sync_playwright() as p:
     ctx, page = new_app(browser, "J")
     acknowledge(page)
     nav(page, "settings")
+    page.evaluate("() => document.querySelectorAll('.more-group').forEach(d => d.open = true)")
     options = page.get_by_label("Font style").locator("option").count()
     check("J1 fourteen font options in settings", options == 14, str(options))
     fonts = ["system", "humanist", "rounded", "geometric", "editorial", "serif", "condensed", "mono", "accessible", "inter", "atkinson", "jetbrains", "lora", "nunito"]

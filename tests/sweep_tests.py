@@ -85,6 +85,7 @@ with sync_playwright() as p:
     check("task completed with XP", t["status"]=="Completed" and s["xp"]>xp0, f"xp {xp0}->{s['xp']}")
     # Settings: hide amounts, theme, accent
     nav(pg,"settings")
+    pg.evaluate("() => document.querySelectorAll('.more-group').forEach(d => d.open = true)")
     pg.locator(".row",has_text="Hide amounts").locator("button").first.click(); pg.wait_for_timeout(300)
     check("hide amounts persisted", ws(pg)["settings"]["hideAmounts"] is True)
     pg.locator(".row",has_text="Hide amounts").locator("button").first.click(); pg.wait_for_timeout(300)
@@ -98,6 +99,7 @@ with sync_playwright() as p:
     # Restore a plain backup into an already-encrypted vault: encryption must stay on.
     ctx,pg=new_app(b)
     nav(pg,"settings")
+    pg.evaluate("() => document.querySelectorAll('.more-group').forEach(d => d.open = true)")
     with pg.expect_download() as dl:
         pg.get_by_role("button",name="Back up",exact=True).first.click()
     plain=os.path.join(OUT,"plain.json"); open(plain,"w").write(open(dl.value.path()).read())
