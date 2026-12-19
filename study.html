@@ -100,6 +100,23 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
 .fc-row p{margin:4px 0 0;color:var(--muted);font-size:.92rem;line-height:1.5;overflow-wrap:anywhere}
 .fc-empty{color:var(--muted);padding:18px 4px}
 @media (max-width:700px){.fc-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.fc-grade{grid-template-columns:1fr}.fc-grade button{min-height:50px;flex-direction:row;justify-content:space-between}}
+
+/* Study hub: module cards with a colour bar, pill actions and a summary row. */
+.study-summary{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.pill-stat{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:.88rem;color:var(--muted)}
+.pill-stat b{font-family:var(--mono);color:var(--text)}
+#home .card{position:relative;overflow:hidden;padding:20px 18px 18px;gap:10px;border-radius:20px}
+#home .card::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--mc,var(--accent))}
+.card-top{display:flex;align-items:center;gap:10px;min-height:24px}
+.card-num{font-family:var(--mono);font-size:.78rem;font-weight:700;letter-spacing:.08em;color:var(--mc,var(--accent))}
+#home .lasttag{margin-left:auto;font-family:inherit;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:999px;background:color-mix(in srgb,var(--mc,var(--accent)) 16%,transparent);color:var(--mc,var(--accent));font-weight:700}
+#home .card h2{font-size:1.25rem;letter-spacing:-.01em}
+#home .card p{font-size:.95rem}
+#home .stats{gap:6px 16px;margin-top:2px}
+.card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.card-actions .cta,.card-actions .fc-open{flex:1 1 150px;width:auto;min-height:44px;margin:0;border-radius:999px;font-size:.95rem;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;box-shadow:none}
+.card-actions .cta{background:var(--mc,var(--accent));border-color:var(--mc,var(--accent));color:#0b0d10}
+.card-actions .fc-open{white-space:nowrap;font-size:.88rem!important;padding:0 12px!important;background:transparent;border:1px solid color-mix(in srgb,var(--mc,var(--accent)) 45%,transparent);color:var(--text)}
 </style>
 </head><body>
 <div class="wrap">
@@ -111,6 +128,7 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
     <p class="eyebrow">AstralSurge OS</p>
     <h1 class="h1">Study</h1>
     <p class="muted">Study games, and flashcards built from each game's own content. Progress is saved in your app and included in backups.</p>
+    <div id="study-summary" class="study-summary" aria-live="polite"></div>
   </header>
   <section id="home" class="grid" aria-label="Study items"></section>
   <section id="viewer" hidden>
@@ -315,14 +333,24 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
   function rememberOpened(id){ safe(function(){ localStorage.setItem("aether-study-last", id); }); }
   function setNotice(msg){ notice.textContent = msg; notice.classList.add("show"); }
   function renderHome(){
-    var html = "", last = lastOpened();
+    var last = lastOpened(), html = "", n = 0, totalDue = 0, totalLearned = 0, totalCards = 0;
     Object.keys(GAMES).forEach(function(id){
       var g = GAMES[id], p = readProgress(KEYS[id]);
-      html += '<article class="card"><span class="lasttag">' + (id === last ? "Last opened" : "") + '</span>' +
+      var col = (typeof MODULE_COLOR !== "undefined" && MODULE_COLOR[id]) || "#9d88ff";
+      var cards = CARDS ? modCards(id) : [], due = dueCount(cards), learned = cards.filter(isLearned).length;
+      n++; totalDue += due; totalLearned += learned; totalCards += cards.length;
+      html += '<article class="card" style="--mc:' + col + '">' +
+        '<div class="card-top"><span class="card-num">' + String(n).padStart(2, "0") + '</span>' +
+        (id === last ? '<span class="lasttag">Last opened</span>' : '') + '</div>' +
         '<h2>' + esc(g.title) + '</h2><p>' + esc(g.blurb) + '</p>' +
-        '<div class="stats"><span>XP <b>' + p.xp + '</b></span><span>Read <b>' + p.read + '</b></span></div>' +
-        '<button class="cta" type="button" data-open="' + id + '">Open</button>' + cardsBtn(id) + '</article>';
+        '<div class="stats"><span>XP <b>' + p.xp + '</b></span><span>Read <b>' + p.read + '</b></span>' +
+        (cards.length ? '<span>Learned <b>' + learned + '/' + cards.length + '</b></span>' : '') + '</div>' +
+        '<div class="card-actions"><button class="cta" type="button" data-open="' + id + '">Open</button>' + cardsBtn(id) + '</div></article>';
     });
+    var sum = document.getElementById("study-summary");
+    if (sum) sum.innerHTML = '<span class="pill-stat">Due today <b>' + totalDue + '</b></span>' +
+      '<span class="pill-stat">Learned <b>' + totalLearned + '/' + totalCards + '</b></span>' +
+      '<span class="pill-stat">Modules <b>' + n + '</b></span>';
     home.innerHTML = html;
   }
   var fitQueued = false;

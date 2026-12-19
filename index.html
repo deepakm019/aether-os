@@ -164,7 +164,7 @@ html[data-theme=light] .row-title,
 html[data-theme=light] .event-title,
 html[data-theme=light] .panel-header h2,
 html[data-theme=light] .metric .value,
-html[data-theme=light] .badge-name{color:#15171b}
+html[data-theme=light] .badge-name{color:var(--text)}
 html[data-theme=light] .modal,
 html[data-theme=light] .drawer{background:#fff;border-color:#d7dce3}
 html[data-theme=light] .drawer-backdrop,
@@ -229,7 +229,7 @@ html[data-theme="light"] .panel:hover{border-color:#cbd1d9}
 html[data-theme="light"] .surface,html[data-theme="light"] .feature-card,html[data-theme="light"] .cal-d,html[data-theme="light"] .chart,html[data-theme="light"] .exercise-chip{background:#f7f8fa;border-color:#dfe3e9;color:#23262b}
 html[data-theme="light"] .row{border-bottom-color:#e1e4e9}
 html[data-theme="light"] .row:hover{background:color-mix(in srgb,var(--accent) 5%,#fff)}
-html[data-theme="light"] .row-title,html[data-theme="light"] .event-title,html[data-theme="light"] .panel-header h2,html[data-theme="light"] .metric .value,html[data-theme="light"] .badge-name{color:#171a1f}
+html[data-theme="light"] .row-title,html[data-theme="light"] .event-title,html[data-theme="light"] .panel-header h2,html[data-theme="light"] .metric .value,html[data-theme="light"] .badge-name{color:var(--text)}
 html[data-theme="light"] .btn{background:#fff;color:#20242a;border-color:#d7dce3}
 html[data-theme="light"] .btn:hover{background:#f6f7f9}
 html[data-theme="light"] .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
@@ -1180,7 +1180,8 @@ html .bulk-bar{padding:4px 16px 12px;margin-bottom:6px}
 #sky-overlay .sky-exit{display:none;position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:12px}
 #sky-overlay.sky-only .sky-panel{display:none}
 #sky-overlay.sky-only .sky-exit{display:inline-flex}
-.sky-toggle svg{width:18px;height:18px}
+.study-shortcut{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}.study-shortcut svg{width:18px;height:18px}
+#sky-overlay canvas{touch-action:none;cursor:grab}
 </style>
 <style id="checkin-css">
 .checkin-card .ck-buttons{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
@@ -7619,23 +7620,57 @@ function skyLocal(ra,dec,date,ob){
  return{alt,azN:az+Math.PI};
 }
 function skyObserver(){const s=state.settings.sky||{};return{lat:Number.isFinite(s.lat)?s.lat:40,lon:Number.isFinite(s.lon)?s.lon:0}}
+/* View centre on the sphere, as a unit vector (east, north, up). Starts at the zenith. Drag moves it, so the whole sky can be seen. */
+var __skyView=[0,0,1];
+function skyVec(alt,azN){const c=Math.cos(alt);return [c*Math.sin(azN),c*Math.cos(azN),Math.sin(alt)]}
+function skyDot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}
+function skyNorm(v){const l=Math.hypot(v[0],v[1],v[2])||1;return [v[0]/l,v[1]/l,v[2]/l]}
+function skyCross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
+/* Screen axes for a view centre: up points toward the zenith, right is east mirrored (the usual view looking up). */
+function skyBasis(c){
+ const k=c[2];let up=[-k*c[0],-k*c[1],1-k*c[2]];
+ if(Math.hypot(up[0],up[1],up[2])<1e-6)up=[0,1,0];
+ up=skyNorm(up);
+ return {up,right:skyCross(c,up)};
+}
+/* Azimuthal equidistant projection about the view centre: 90 degrees from the centre sits at radius R. */
+function skyProject(v,c,B,R,cx,cy){
+ const k=skyDot(c,v),d=Math.acos(Math.max(-1,Math.min(1,k)));
+ const p=[v[0]-k*c[0],v[1]-k*c[1],v[2]-k*c[2]],L=Math.hypot(p[0],p[1],p[2]),r=d/(Math.PI/2)*R;
+ if(L<1e-9)return {x:cx,y:cy};
+ return {x:cx+r*skyDot(p,B.right)/L,y:cy-r*skyDot(p,B.up)/L};
+}
 function skyPaint(ctx,W,H,date,t,labels){
  const cx=W/2,cy=H/2,R=Math.hypot(W,H)/2,ob=skyObserver();
+ const c=__skyView,B=skyBasis(c),P=v=>skyProject(v,c,B,R,cx,cy);
+ const onScreen=p=>p.x>-12&&p.x<W+12&&p.y>-12&&p.y<H+12;
  const g=ctx.createRadialGradient(cx,cy,R*.1,cx,cy,Math.max(W,H)*.75);g.addColorStop(0,'#0b1430');g.addColorStop(1,'#02040a');ctx.globalAlpha=1;ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
- for(const s of skyStars()){const h=skyLocal(s.ra,s.dec,date,ob);if(h.alt<=0)continue;const rr=(Math.PI/2-h.alt)/(Math.PI/2)*R;const x=cx-rr*Math.sin(h.azN),y=cy-rr*Math.cos(h.azN);const size=Math.max(.45,(6.5-s.mag)*.32);ctx.globalAlpha=Math.min(1,(.35+(6.5-s.mag)/9)*(.85+.15*Math.sin(t*1.7+s.tw)));ctx.fillStyle='rgb('+s.col+')';ctx.beginPath();ctx.arc(x,y,size,0,6.2831853);ctx.fill()}
+ for(const s of skyStars()){const h=skyLocal(s.ra,s.dec,date,ob);const p=P(skyVec(h.alt,h.azN));if(!onScreen(p))continue;const size=Math.max(.45,(6.5-s.mag)*.32);ctx.globalAlpha=Math.min(1,(.35+(6.5-s.mag)/9)*(.85+.15*Math.sin(t*1.7+s.tw)))*(h.alt<0?.3:1);ctx.fillStyle='rgb('+s.col+')';ctx.beginPath();ctx.arc(p.x,p.y,size,0,6.2831853);ctx.fill()}
  ctx.globalAlpha=1;
- ctx.strokeStyle='rgba(120,150,200,.28)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,R,0,6.2831853);ctx.stroke();
- ctx.fillStyle='rgba(180,195,225,.7)';ctx.font='12px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
- const RC=Math.min(R,Math.min(cx,cy)-16);
- for(const [L,az] of [['N',0],['E',Math.PI/2],['S',Math.PI],['W',3*Math.PI/2]]){ctx.fillText(L,cx-RC*Math.sin(az),cy-RC*Math.cos(az))}
+ /* Horizon: the great circle at altitude 0, with the compass points on it. */
+ ctx.strokeStyle='rgba(120,150,200,.34)';ctx.lineWidth=1;ctx.beginPath();
+ for(let i=0;i<=180;i++){const p=P(skyVec(0,i/180*2*Math.PI));if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)}
+ ctx.stroke();
+ ctx.fillStyle='rgba(180,195,225,.8)';ctx.font='12px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ for(const [L,az] of [['N',0],['E',Math.PI/2],['S',Math.PI],['W',3*Math.PI/2]]){const p=P(skyVec(0,az));if(onScreen(p))ctx.fillText(L,p.x,p.y)}
+ const z=P([0,0,1]);if(onScreen(z)){ctx.fillStyle='rgba(180,195,225,.55)';ctx.fillText('+',z.x,z.y);ctx.fillText('zenith',z.x,z.y+12)}
  const hits=[],boxes=[];
- for(const b of skyBodies(date)){const h=skyLocal(b.ra,b.dec,date,ob);if(h.alt<=0)continue;const rr=(Math.PI/2-h.alt)/(Math.PI/2)*R;const x=cx-rr*Math.sin(h.azN),y=cy-rr*Math.cos(h.azN);
-  ctx.shadowColor='rgba('+b.col+',.9)';ctx.shadowBlur=b.kind==='planet'?10:18;ctx.fillStyle='rgb('+b.col+')';ctx.beginPath();ctx.arc(x,y,b.size,0,6.2831853);ctx.fill();ctx.shadowBlur=0;
+ for(const b of skyBodies(date)){const h=skyLocal(b.ra,b.dec,date,ob);const p=P(skyVec(h.alt,h.azN));if(!onScreen(p))continue;const x=p.x,y=p.y,dim=h.alt<0?.35:1;
+  ctx.globalAlpha=dim;ctx.shadowColor='rgba('+b.col+',.9)';ctx.shadowBlur=b.kind==='planet'?10:18;ctx.fillStyle='rgb('+b.col+')';ctx.beginPath();ctx.arc(x,y,b.size,0,6.2831853);ctx.fill();ctx.shadowBlur=0;
   if(labels){const lx=x+b.size+5,w=ctx.measureText(b.name).width,box={x0:lx-2,y0:y-8,x1:lx+w+2,y1:y+5};if(!boxes.some(q=>box.x0<q.x1&&box.x1>q.x0&&box.y0<q.y1&&box.y1>q.y0)){boxes.push(box);ctx.fillStyle='rgba(235,240,252,.9)';ctx.textAlign='left';ctx.fillText(b.name,lx,y);ctx.textAlign='center'}}
+  ctx.globalAlpha=1;
   hits.push({x,y,b,alt:h.alt,azN:h.azN})}
- ctx.textAlign='left';ctx.textBaseline='alphabetic';
+ ctx.globalAlpha=1;ctx.textAlign='left';ctx.textBaseline='alphabetic';
  return hits;
 }
+/* Drag: the sky follows the finger. One screen radius is 90 degrees. */
+function skyRotate(dx,dy){
+ const el=document.getElementById('sky-overlay');const cv=el&&el.querySelector('canvas');if(!cv)return;
+ const W=cv.clientWidth||390,H=cv.clientHeight||700,R=Math.hypot(W,H)/2,k=(Math.PI/2)/R;
+ const c=__skyView,B=skyBasis(c),ax=dx*k,ay=dy*k;
+ __skyView=skyNorm([c[0]-B.right[0]*ax+B.up[0]*ay,c[1]-B.right[1]*ax+B.up[1]*ay,c[2]-B.right[2]*ax+B.up[2]*ay]);
+}
+function skyReset(){__skyView=[0,0,1];const info=document.getElementById('sky-info');if(info)info.textContent='Back to the zenith. Drag to look around.';skyRedraw()}
 function skyDate(){return new Date(Date.now()+__skyOffsetH*3600000)}
 function skyEnsureDom(){
  if(document.getElementById('sky-overlay'))return;
@@ -7644,11 +7679,15 @@ function skyEnsureDom(){
  '<div class="sky-panel"><div class="sky-row"><b>Night sky</b><button class="btn mini" type="button" onclick="closeSky()">Close</button></div>'+
  '<div class="sky-row"><span id="sky-time"></span><button class="btn mini" type="button" onclick="skyNow()">Now</button></div>'+
  '<input id="sky-slider" type="range" min="-24" max="24" step="0.25" value="0" oninput="skyScrub(this.value)" aria-label="Time offset in hours">'+
- '<div class="sky-row"><button class="btn mini" type="button" onclick="skyLocate()">Use my location</button><button class="btn mini" type="button" onclick="skyOnlyOn()">Sky only</button></div>'+
- '<div id="sky-info" class="sky-info" aria-live="polite">Tap a planet, the Sun or the Moon for details.</div><div id="sky-loc" class="quiet"></div></div>'+
+ '<div class="sky-row"><button class="btn mini" type="button" onclick="skyLocate()">Use my location</button><button class="btn mini" type="button" onclick="skyReset()">Zenith</button><button class="btn mini" type="button" onclick="skyOnlyOn()">Sky only</button></div>'+
+ '<div id="sky-info" class="sky-info" aria-live="polite">Drag to look around the whole sky. Tap a planet, the Sun or the Moon for details.</div><div id="sky-loc" class="quiet"></div></div>'+
  '<button class="btn mini sky-exit" type="button" onclick="closeSky()" aria-label="Show the app">Show app</button>';
  document.body.appendChild(el);
- el.querySelector('canvas').addEventListener('pointerup',skyTap);
+ const cv=el.querySelector('canvas');let drag=null;
+ cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,moved:false};if(cv.setPointerCapture)cv.setPointerCapture(e.pointerId)});
+ cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<4)return;drag.moved=true;drag.x=e.clientX;drag.y=e.clientY;skyRotate(dx,dy);skyRedraw()});
+ cv.addEventListener('pointerup',e=>{const moved=!!(drag&&drag.moved);drag=null;if(!moved)skyTap(e)});
+ cv.addEventListener('pointercancel',()=>{drag=null});
 }
 function skyRedraw(){
  const el=document.getElementById('sky-overlay');if(!el)return;
@@ -7685,7 +7724,7 @@ function skyTap(e){
  const extra=best.b.kind==='moon'?', '+Math.round(best.b.lit*100)+'% lit':'';
  info.textContent=best.b.name+': altitude '+deg(best.alt)+'°, direction '+dir+extra;
 }
-Object.assign(window,{openSky,closeSky,toggleSkyOnly,skyOnlyOn,skyScrub,skyNow,skyLocate,skyBodies});
+Object.assign(window,{openSky,closeSky,toggleSkyOnly,skyOnlyOn,skyScrub,skyNow,skyLocate,skyBodies,skyReset});
 function drawAmbient(type,t,dt){
  const ctx=__ambientCtx;if(!ctx)return;
  const W=__ambientW,H=__ambientH,k=dt/16.7,light=document.documentElement.getAttribute('data-theme')==='light';
@@ -8082,7 +8121,7 @@ function searchOpen(type,id){closeModal();if(type==='Task')inspect('task',id);el
 function navIcon(id){const p={today:'<circle cx="10" cy="10" r="7"></circle><circle cx="10" cy="10" r="2"></circle>',work:'<path d="M4 5h12M4 10h12M4 15h8"></path><path d="m14 14 2 2 3-4"></path>',focus:'<circle cx="10" cy="10" r="7"></circle><circle cx="10" cy="10" r="2.5"></circle>',plan:'<rect x="3" y="4" width="14" height="13" rx="2"></rect><path d="M6 2v4M14 2v4M3 8h14"></path>',life:'<circle cx="10" cy="10" r="7"></circle><path d="m7 10 2 2 4-4"></path>',more:'<circle cx="5" cy="10" r="1"></circle><circle cx="10" cy="10" r="1"></circle><circle cx="15" cy="10" r="1"></circle>'};return `<span class="bottom-nav-icon" aria-hidden="true"><svg viewBox="0 0 20 20">${p[id]}</svg></span>`}
 function navItems(){return [['today','Today'],['work','Work'],['life','Habits'],['focus','Focus'],['plan','Plan'],['more','More']]}
 function habitsPendingToday(){try{return HabitReminders.pendingFor(state.habits,state.habitLog,today).length}catch(e){return 0}}
-function renderShell(content){const n=nav();const grp=['calendar','reminders','timer','convert'].includes(n)?'plan':['today','work','life','focus','plan'].includes(n)?n:'more';const pendingHabits=habitsPendingToday();return `<div class="app ${state.settings.density==='Minimal'?'dens-min':''}"><aside class="sidebar"><div class="brand"><div class="brand-mark">AS</div><div><b>AstralSurge OS <i style="font-style:normal;font-size:9px;color:var(--amber);border:1px solid #473a25;border-radius:99px;padding:1px 5px;margin-left:4px">BETA</i></b><span>private operating system</span></div></div><nav class="nav">${navItems().map(([id,label])=>`<button class="${grp===id?'active':''}" onclick="setNav('${id}')">${navIcon(id)}${label}</button>`).join('')}</nav><div class="sidebar-bottom"><div class="status"><div class="status-top"><span><i class="dot"></i>Local</span><span>${state.mode==='demo'?'Demo':'Private'}</span></div><div style="font-size:12px;margin-top:8px">${facts().openCount} open · Lv ${levelInfo().lvl} · ${state.xp} XP</div><div class="bar xp"><i style="width:${levelInfo().pct}%"></i></div><div class="quiet" style="margin-top:5px">${levelInfo().left} XP to next level</div><button class="btn mini" style="width:100%;margin-top:10px" onclick="setNav('vault')">Vault health</button></div></div></aside><main class="main"><header class="topbar"><div class="topbar-left"><button class="mobile-brand" type="button" onclick="setNav('today')" aria-label="AstralSurge OS, go to Today"><span class="brand-mark">AS</span><b>AstralSurge OS</b></button><div class="crumb">AstralSurge OS / ${esc(n.charAt(0).toUpperCase()+n.slice(1))}</div><button class="btn icon-btn" onclick="globalSearch()" aria-label="Search">⌕</button><span class="chip" id="clock"></span>${focusPill()}</div><div class="top-actions"><button class="btn icon-btn sky-toggle" type="button" onclick="toggleSkyOnly()" aria-label="Sky only" title="Sky only"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3l2.4 5.6L20 9.3l-4.4 3.9 1.3 6-4.9-3-4.9 3 1.3-6L4 9.3l5.6-.7z" fill="currentColor"/></svg></button><button class="btn icon-btn mobile-search" type="button" onclick="globalSearch()" aria-label="Search">⌕ Search</button><div class="search"><input aria-label="Search workspace" placeholder="Search workspace" onclick="globalSearch()"><span>⌘K</span></div><button class="btn primary" onclick="globalCreate()" aria-label="Create">＋<span> Create</span></button><button class="btn icon-btn" onclick="setNav('settings')">⚙</button></div></header>${content}<footer class="app-footer">Local-first app · <a href="#/legal">Privacy & Terms</a> · Data stays under your browser/device controls</footer><nav class="mobile-nav">${navItems().map(([id,label])=>`<button class="${grp===id?'active':''}" onclick="setNav('${id}')"${id==='life'?' aria-label="Habits, '+pendingHabits+' still to do today"':''}>${navIcon(id)}<span>${label}</span>${id==='life'&&pendingHabits?`<i class="nav-badge">${pendingHabits}</i>`:''}</button>`).join('')}</nav></main></div>`}
+function renderShell(content){const n=nav();const grp=['calendar','reminders','timer','convert'].includes(n)?'plan':['today','work','life','focus','plan'].includes(n)?n:'more';const pendingHabits=habitsPendingToday();return `<div class="app ${state.settings.density==='Minimal'?'dens-min':''}"><aside class="sidebar"><div class="brand"><div class="brand-mark">AS</div><div><b>AstralSurge OS <i style="font-style:normal;font-size:9px;color:var(--amber);border:1px solid #473a25;border-radius:99px;padding:1px 5px;margin-left:4px">BETA</i></b><span>private operating system</span></div></div><nav class="nav">${navItems().map(([id,label])=>`<button class="${grp===id?'active':''}" onclick="setNav('${id}')">${navIcon(id)}${label}</button>`).join('')}</nav><div class="sidebar-bottom"><div class="status"><div class="status-top"><span><i class="dot"></i>Local</span><span>${state.mode==='demo'?'Demo':'Private'}</span></div><div style="font-size:12px;margin-top:8px">${facts().openCount} open · Lv ${levelInfo().lvl} · ${state.xp} XP</div><div class="bar xp"><i style="width:${levelInfo().pct}%"></i></div><div class="quiet" style="margin-top:5px">${levelInfo().left} XP to next level</div><button class="btn mini" style="width:100%;margin-top:10px" onclick="setNav('vault')">Vault health</button></div></div></aside><main class="main"><header class="topbar"><div class="topbar-left"><button class="mobile-brand" type="button" onclick="setNav('today')" aria-label="AstralSurge OS, go to Today"><span class="brand-mark">AS</span><b>AstralSurge OS</b></button><div class="crumb">AstralSurge OS / ${esc(n.charAt(0).toUpperCase()+n.slice(1))}</div><button class="btn icon-btn" onclick="globalSearch()" aria-label="Search">⌕</button><span class="chip" id="clock"></span>${focusPill()}</div><div class="top-actions"><a class="btn icon-btn study-shortcut" href="study.html" aria-label="Open Study" title="Study"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 5.5C5 4.4 7.5 4.4 11 6v13c-3.5-1.6-6-1.6-8-.5zM21 5.5C19 4.4 16.5 4.4 13 6v13c3.5-1.6 6-1.6 8-.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></a><button class="btn icon-btn mobile-search" type="button" onclick="globalSearch()" aria-label="Search">⌕ Search</button><div class="search"><input aria-label="Search workspace" placeholder="Search workspace" onclick="globalSearch()"><span>⌘K</span></div><button class="btn primary" onclick="globalCreate()" aria-label="Create">＋<span> Create</span></button><button class="btn icon-btn" onclick="setNav('settings')">⚙</button></div></header>${content}<footer class="app-footer">Local-first app · <a href="#/legal">Privacy & Terms</a> · Data stays under your browser/device controls</footer><nav class="mobile-nav">${navItems().map(([id,label])=>`<button class="${grp===id?'active':''}" onclick="setNav('${id}')"${id==='life'?' aria-label="Habits, '+pendingHabits+' still to do today"':''}>${navIcon(id)}<span>${label}</span>${id==='life'&&pendingHabits?`<i class="nav-badge">${pendingHabits}</i>`:''}</button>`).join('')}</nav></main></div>`}
 /* Retro: wins, improvements and the actions behind them. An action is a real task tagged with retroId, so it can use reminders and focus, but the task lists skip it. */
 let retroPick=null;
 function userTasks(){return state.tasks.filter(t=>!t.retroId)}
