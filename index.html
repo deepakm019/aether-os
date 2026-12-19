@@ -9396,13 +9396,192 @@ function splitViewGroup(g){
  const payments=g.payments.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div class="row"><div class="row-main"><div class="row-title">${nm(x.fromId)} paid ${nm(x.toId)}</div><div class="row-meta">${dateShort(x.date)}</div></div><div class="row-actions"><b class="pill-value">${fmtP(x.amountP)}</b><button class="btn mini ghost" onclick="splitUndoPayment(${jarg(g.id)},${jarg(x.id)})">Undo</button></div></div>`).join('')||'<div class="quiet" style="padding:12px 16px">No settlements recorded.</div>';
  const people=g.people.map(p=>`<div class="row"><div class="split-person"><span class="split-avatar">${splitInitials(p.name)}</span><div class="row-title">${esc(p.name)}</div></div><button class="btn mini ghost" onclick="splitRemovePerson(${jarg(g.id)},${jarg(p.id)})">Remove</button></div>`).join('');
  return `<div class="page split-page">
- <div class="split"><div><a class="quiet" href="#/split">← all groups</a><div class="h1">${esc(g.name)}</div><div class="lead">${g.people.length} people · ${g.expenses.length} expenses · ${g.payments.length} settlements</div></div><div class="actions" style="margin:0"><button class="btn" onclick="splitGroupModal(${jarg(g.id)})">Rename</button><button class="btn" onclick="splitDeleteGroup(${jarg(g.id)})">Delete</button><button class="btn primary" onclick="splitExpenseModal(${jarg(g.id)})">+ Expense</button></div></div>
+ <div class="split"><div><a class="quiet" href="#/split">← all groups</a><div class="h1">${esc(g.name)}</div><div class="lead">${g.people.length} people · ${g.expenses.length} expenses · ${g.payments.length} settlements</div></div><div class="actions" style="margin:0"><button class="btn" onclick="splitExportModal(${jarg(g.id)})">Export</button><button class="btn" onclick="splitGroupModal(${jarg(g.id)})">Rename</button><button class="btn" onclick="splitDeleteGroup(${jarg(g.id)})">Delete</button><button class="btn primary" onclick="splitExpenseModal(${jarg(g.id)})">+ Expense</button></div></div>
  <section class="section grid grid-3"><div class="panel metric"><div class="label">Total shared</div><div class="value">${fmtP(total)}</div><div class="trend">${g.expenses.length} expenses</div></div><div class="panel metric"><div class="label">Still owed</div><div class="value">${fmtP(unsettled)}</div><div class="trend">total across the group</div></div><div class="panel metric"><div class="label">Status</div><div class="value" style="font-size:20px">${unsettled?'Unsettled':'Settled up'}</div><div class="trend">${plan.length} suggested payment${plan.length===1?'':'s'}</div></div></section>
  <section class="section grid grid-2"><div class="panel"><div class="panel-header"><h2>Balances</h2><small>who gets back, who owes</small></div><div style="padding:8px 16px 16px;display:grid;gap:12px">${balances}</div></div><div class="panel"><div class="panel-header"><h2>Settle up</h2><small>fewest payments</small></div><div class="list">${settle}</div></div></section>
  <section class="section grid grid-2"><div class="panel"><div class="panel-header"><h2>Expenses</h2><small>${g.expenses.length}</small></div><div class="list">${expenses}</div></div><div class="panel"><div class="panel-header"><h2>People</h2><small>${g.people.length} of 50</small></div><div class="list">${people}</div><form class="mini-form split-add" style="margin:12px 16px 16px" onsubmit="splitAddPeople(event,${jarg(g.id)})"><input name="names" placeholder="Add people, comma-separated" required maxlength="400" aria-label="Names to add"><button class="btn mini primary">Add</button></form></div></section>
  <section class="section panel"><div class="panel-header"><h2>Settlements</h2><small>${g.payments.length} recorded</small></div><div class="list">${payments}</div></section>
  </div>`;
 }
+/* ===== Split export: PDF and PNG summary (made on this device) ===== */
+const EXP_PAGE_W=595,EXP_PAGE_H=842,EXP_MARGIN=40,EXP_PAGE_CONTENT=EXP_PAGE_H-2*EXP_MARGIN,EXP_TILE=1100,EXP_SCALE=2;
+const expFmt=p=>{if(state?.settings?.hideAmounts)return '****';const a=Math.abs(Number(p)||0);return (p<0?'-':'')+Math.floor(a/100).toLocaleString('en-IN')+'.'+String(a%100).padStart(2,'0')};
+function splitExportModel(g){
+ const {net,owed,paid}=groupTotals(g);
+ const plan=settlePlan(net,g.people);
+ const who=id=>g.people.find(p=>p.id===id)?.name||'Unknown';
+ const total=g.expenses.reduce((a,e)=>a+e.amountP,0);
+ const unsettled=Object.values(net).filter(v=>v>0).reduce((a,b)=>a+b,0);
+ return {
+  title:String(g.name),
+  meta:`${g.people.length} people · ${g.expenses.length} expenses · ${g.payments.length} settlements`,
+  generated:today, total, unsettled,
+  people:g.people.map(p=>({name:String(p.name),paid:paid[p.id]||0,owed:owed[p.id]||0,net:net[p.id]||0})),
+  plan:plan.map(x=>({from:who(x.fromId),to:who(x.toId),amountP:x.amountP})),
+  expenses:g.expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>{
+    const r=computeSplit(e.amountP,e.splitType,e.includedIds,e.splitValues);
+    const shares=r.ok?g.people.filter(p=>p.id in r.shares).map(p=>`${p.name} ${expFmt(r.shares[p.id])}`).join(', '):'invalid split';
+    return {date:e.date,title:String(e.title),payer:who(e.payerId),amountP:e.amountP,how:SPLIT_LABEL[e.splitType]||e.splitType,shares};
+  }),
+  settlements:g.payments.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>({date:x.date,text:`${who(x.fromId)} paid ${who(x.toId)}`,amountP:x.amountP}))
+ };
+}
+/* One layout in points (A4 width), used by both the PDF and the PNG. measure(text,size,bold) gives the width in points. */
+function splitExportLayout(m,measure){
+ const ops=[],L=EXP_MARGIN,R=EXP_PAGE_W-EXP_MARGIN,W=R-L;
+ let y=0;
+ const lh=s=>s*1.45;
+ const put=(s,x,size,bold)=>ops.push({t:'text',x,y,size,bold:!!bold,s:String(s)});
+ const wrap=(s,w,size,bold)=>{
+  const out=[];let cur='';
+  for(const word of String(s).split(/\s+/).filter(Boolean)){
+   let rest=word;
+   while(rest.length>1&&measure(rest,size,bold)>w){
+    let n=rest.length-1;while(n>1&&measure(rest.slice(0,n),size,bold)>w)n--;
+    if(cur){out.push(cur);cur=''}
+    out.push(rest.slice(0,n));rest=rest.slice(n);
+   }
+   const cand=cur?cur+' '+rest:rest;
+   if(cur&&measure(cand,size,bold)>w){out.push(cur);cur=rest}else cur=cand;
+  }
+  if(cur||!out.length)out.push(cur);
+  return out;
+ };
+ const para=(s,size,bold)=>{wrap(s,W,size,bold).forEach(l=>{put(l,L,size,bold);y+=lh(size)})};
+ const table=(cells,size,bold)=>{
+  const wr=cells.map(c=>wrap(c.text,c.w,size,bold));
+  const n=Math.max(...wr.map(a=>a.length));
+  for(let i=0;i<n;i++){
+   cells.forEach((c,j)=>{const t=wr[j][i];if(t===undefined||t==='')return;const x=c.right?c.x+c.w-measure(t,size,bold):c.x;put(t,x,size,bold)});
+   y+=lh(size);
+  }
+ };
+ const heading=h=>{y+=6;ops.push({t:'line',y,x1:L,x2:R});y+=8;put(h,L,13,true);y+=lh(13)+4};
+ const netText=v=>v>0?'gets back '+expFmt(v):v<0?'owes '+expFmt(-v):'settled up';
+ para(m.title,20,true);y+=4;
+ para(m.meta,10,false);
+ para(`Generated ${m.generated} · amounts in INR`,9,false);y+=10;
+ heading('Summary');
+ para('Total shared: '+expFmt(m.total),10,false);
+ para('Still owed across the group: '+expFmt(m.unsettled),10,false);
+ para('Status: '+(m.unsettled?'Unsettled':'Settled up'),10,false);
+ heading('Balances');
+ table([{text:'Person',x:L,w:200},{text:'Paid',x:250,w:90,right:true},{text:'Owed',x:350,w:90,right:true},{text:'Net',x:450,w:105,right:true}],9,true);
+ m.people.forEach(p=>table([{text:p.name,x:L,w:200},{text:expFmt(p.paid),x:250,w:90,right:true},{text:expFmt(p.owed),x:350,w:90,right:true},{text:netText(p.net),x:450,w:105,right:true}],9.5,false));
+ heading('Settle up');
+ if(!m.plan.length)para('All settled up. Nobody owes anybody in this group.',9.5,false);
+ m.plan.forEach(x=>para(`${x.from} pays ${x.to}: ${expFmt(x.amountP)}`,10,false));
+ heading('Expenses');
+ if(!m.expenses.length)para('No expenses yet.',9.5,false);
+ else table([{text:'Date',x:L,w:60},{text:'Title',x:105,w:195},{text:'Paid by',x:305,w:95},{text:'Amount',x:405,w:150,right:true}],9,true);
+ m.expenses.forEach(e=>{
+  table([{text:e.date,x:L,w:60},{text:e.title,x:105,w:195},{text:e.payer,x:305,w:95},{text:expFmt(e.amountP),x:405,w:150,right:true}],9.5,false);
+  table([{text:`Split ${e.how}: ${e.shares}`,x:105,w:450}],8.5,false);
+  y+=4;
+ });
+ heading('Settlements');
+ if(!m.settlements.length)para('No settlements recorded.',9.5,false);
+ else table([{text:'Date',x:L,w:60},{text:'Payment',x:105,w:295},{text:'Amount',x:405,w:150,right:true}],9,true);
+ m.settlements.forEach(s=>table([{text:s.date,x:L,w:60},{text:s.text,x:105,w:295},{text:expFmt(s.amountP),x:405,w:150,right:true}],9.5,false));
+ y+=14;
+ para('Created on this device by AstralSurge OS. Nothing was uploaded.',8,false);
+ return {ops,height:y};
+}
+/* Minimal PDF 1.4 writer: Helvetica (standard font, no embedding), text and rules only. */
+function splitPdfBytes(m){
+ const {ops,height}=splitExportLayout(m,(s,size,bold)=>s.length*size*(bold?0.56:0.5));
+ const pages=Math.max(1,Math.ceil(height/EXP_PAGE_CONTENT));
+ const enc=s=>String(s).replace(/[^\x00-\xff]/g,'?').replace(/[\\()]/g,c=>'\\'+c);
+ const bodies=[];
+ for(let k=0;k<pages;k++){
+  let c='';
+  ops.forEach(o=>{
+   if(Math.floor(o.y/EXP_PAGE_CONTENT)!==k)return;
+   const top=EXP_MARGIN+(o.y-k*EXP_PAGE_CONTENT);
+   if(o.t==='text'){const py=EXP_PAGE_H-(top+o.size);c+=`BT /${o.bold?'F2':'F1'} ${o.size} Tf 1 0 0 1 ${o.x.toFixed(2)} ${py.toFixed(2)} Tm (${enc(o.s)}) Tj ET\n`}
+   else{const py=(EXP_PAGE_H-top).toFixed(2);c+=`0.6 w ${o.x1} ${py} m ${o.x2} ${py} l S\n`}
+  });
+  bodies.push(c);
+ }
+ const objs=[],kids=[];
+ for(let k=0;k<pages;k++)kids.push(5+2*k);
+ objs[1]='<< /Type /Catalog /Pages 2 0 R >>';
+ objs[2]=`<< /Type /Pages /Kids [${kids.map(i=>i+' 0 R').join(' ')}] /Count ${pages} >>`;
+ objs[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+ objs[4]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+ bodies.forEach((c,k)=>{
+  const pid=kids[k],cid=pid+1;
+  objs[pid]=`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${EXP_PAGE_W} ${EXP_PAGE_H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${cid} 0 R >>`;
+  objs[cid]=`<< /Length ${c.length} >>\nstream\n${c}endstream`;
+ });
+ let out='%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
+ const offs=[];
+ for(let i=1;i<objs.length;i++){offs[i]=out.length;out+=`${i} 0 obj\n${objs[i]}\nendobj\n`}
+ const xref=out.length,n=objs.length;
+ out+=`xref\n0 ${n}\n0000000000 65535 f \n`;
+ for(let i=1;i<n;i++)out+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+ out+=`trailer\n<< /Size ${n} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+ const bytes=new Uint8Array(out.length);
+ for(let i=0;i<out.length;i++)bytes[i]=out.charCodeAt(i)&255;
+ return bytes;
+}
+/* PNG: the whole summary, drawn at 2x. Very long groups become several parts so each stays within phone canvas limits. */
+async function splitPngParts(m){
+ try{await document.fonts.load('400 12px "AS Inter"');await document.fonts.load('700 12px "AS Inter"')}catch(e){}
+ const probe=document.createElement('canvas').getContext('2d');
+ const fam='"AS Inter", system-ui, sans-serif';
+ const measure=(s,size,bold)=>{probe.font=`${bold?'700':'400'} ${size*EXP_SCALE}px ${fam}`;return probe.measureText(s).width/EXP_SCALE};
+ const {ops,height}=splitExportLayout(m,measure);
+ const parts=Math.max(1,Math.ceil(height/EXP_TILE));
+ const blobs=[];
+ for(let k=0;k<parts;k++){
+  const h=Math.min(EXP_TILE,height-k*EXP_TILE)+2*EXP_MARGIN;
+  const cv=document.createElement('canvas');
+  cv.width=EXP_PAGE_W*EXP_SCALE;cv.height=Math.ceil(h*EXP_SCALE);
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.textBaseline='alphabetic';ctx.fillStyle='#111111';ctx.strokeStyle='#b8b8b8';ctx.lineWidth=EXP_SCALE*0.5;
+  ops.forEach(o=>{
+   if(Math.floor(o.y/EXP_TILE)!==k)return;
+   const top=EXP_MARGIN+(o.y-k*EXP_TILE);
+   if(o.t==='text'){ctx.font=`${o.bold?'700':'400'} ${o.size*EXP_SCALE}px ${fam}`;ctx.fillText(o.s,o.x*EXP_SCALE,(top+o.size)*EXP_SCALE)}
+   else{const py=top*EXP_SCALE;ctx.beginPath();ctx.moveTo(o.x1*EXP_SCALE,py);ctx.lineTo(o.x2*EXP_SCALE,py);ctx.stroke()}
+  });
+  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+  if(!blob)throw new Error('canvas');
+  blobs.push(blob);
+ }
+ return blobs;
+}
+function splitFileBase(g){
+ const slug=String(g.name).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'group';
+ return `split-${slug}-${today}`;
+}
+function downloadBlob(name,blob){
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+function splitExportModal(gid){
+ const g=splitGroup(gid);if(!g){toast('Group not found');return}
+ openModal(()=>`<div class="modal-inner split-modal"><div class="split"><div><div class="eyebrow">Split export</div><h2 id="modal-title" style="margin:4px 0">Export ${esc(g.name)}</h2><p class="muted">A summary of balances, settle-up payments, expenses and settlements. It is made on this device and nothing is uploaded.</p></div><button class="btn icon-btn" onclick="closeModal()" aria-label="Close">×</button></div><div class="actions" style="margin-top:18px;flex-direction:column;align-items:stretch"><button class="btn primary" onclick="splitExportPdf(${jarg(g.id)})">Save as PDF</button><button class="btn" onclick="splitExportPng(${jarg(g.id)})">Save as full image (PNG)</button></div><p class="field-help">The image is the whole summary, top to bottom. Very long groups are saved as several parts.</p></div>`);
+}
+function splitExportPdf(gid){
+ const g=splitGroup(gid);if(!g){toast('Group not found');return}
+ const model=splitExportModel(g);
+ downloadBlob(splitFileBase(g)+'.pdf',new Blob([splitPdfBytes(model)],{type:'application/pdf'}));
+ closeModal();toast('PDF saved');
+}
+async function splitExportPng(gid){
+ const g=splitGroup(gid);if(!g){toast('Group not found');return}
+ try{
+  const parts=await splitPngParts(splitExportModel(g));
+  const base=splitFileBase(g);
+  parts.forEach((b,i)=>downloadBlob(parts.length>1?`${base}-part${i+1}.png`:`${base}.png`,b));
+  closeModal();toast(parts.length>1?`${parts.length} image parts saved`:'Image saved');
+ }catch(e){toast('The image could not be created on this device')}
+}
+Object.assign(window,{splitExportModal,splitExportPdf,splitExportPng});
 function splitGroupModal(gid){
  const g=gid?splitGroup(gid):null;
  openModal(()=>`<div class="modal-inner split-modal"><div class="split"><div><div class="eyebrow">Split group</div><h2 id="modal-title" style="margin:4px 0">${g?'Rename group':'New group'}</h2></div><button class="btn icon-btn" onclick="closeModal()" aria-label="Close">×</button></div><form class="form" onsubmit="splitSaveGroup(event,${jarg(g?g.id:'')})" style="margin-top:18px"><div class="field"><label>Group name</label><input name="name" required maxlength="60" value="${esc(g?g.name:'')}" placeholder="e.g. Goa trip"></div>${g?'':`<div class="field"><label>People</label><textarea name="people" required placeholder="One per line, or comma-separated (2 to 50)"></textarea><div class="field-help">Duplicates are removed. Names up to 40 characters.</div></div>`}<div class="form-actions"><button type="button" class="btn" onclick="closeModal()">Cancel</button><button class="btn primary">${g?'Save name':'Create group'}</button></div></form></div>`);
