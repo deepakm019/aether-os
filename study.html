@@ -54,7 +54,7 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
   .viewbar{box-sizing:border-box;margin:0;padding:env(safe-area-inset-top,0px) 16px 0;height:calc(56px + env(safe-area-inset-top,0px));min-height:0;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);flex:0 0 auto;align-items:center}
   #frame{flex:1 1 auto;min-height:0;height:auto;border:0;border-radius:0}
 }
-.card .cta.alt{background:transparent;color:var(--text);border:1px solid var(--line);box-shadow:none;margin-top:6px}
+.card .fc-open{display:block;width:100%;min-height:46px;margin-top:6px;border-radius:13px;border:1px solid var(--line);background:transparent;color:var(--text);font:inherit;font-weight:700;font-size:1rem;cursor:pointer}
 .fc-wrap{max-width:820px;margin:0 auto;padding-bottom:40px}
 .fc-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 12px;min-height:44px}
 .fc-link{background:transparent;border:0;color:var(--accent);font-weight:600;padding:8px 6px 8px 0;min-height:44px}
@@ -558,7 +558,7 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
   }
   function cardsBtn(id){
     if (!CARDS || !modInfo(id)) return "";
-    return '<button class="cta alt" type="button" data-cards="' + id + '">Flashcards · ' + dueCount(modCards(id)) + ' due</button>';
+    return '<button class="fc-open" type="button" data-cards="' + id + '">Flashcards · ' + dueCount(modCards(id)) + ' due</button>';
   }
   cardsView.addEventListener("click", function(e){
     var t = e.target.closest("[data-fc],[data-kind],[data-topic],[data-grade],[data-row],[data-more],[data-browse-kind]");
