@@ -1,4 +1,4 @@
-"""Study checklists: the built-in samples are Dark Souls 3 only, New checklist is always visible,
+"""Study checklists: there are no built-in samples (Dark Souls 3 was removed), New checklist is always visible,
 a checklist can be created at any time, and the phone top bar has no extra gap above it."""
 import urllib.parse
 
@@ -15,7 +15,7 @@ def _open_checklists(page, base):
     return page.frame_locator("#frame")
 
 
-def test_only_dark_souls_is_built_in_and_new_checklist_is_visible(app_server):
+def test_no_builtin_samples_and_new_checklist_is_visible(app_server):
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
         page = browser.new_context(viewport={"width": 390, "height": 844}).new_page()
@@ -23,8 +23,8 @@ def test_only_dark_souls_is_built_in_and_new_checklist_is_visible(app_server):
         page.on("pageerror", lambda e: errors.append(str(e)))
         f = _open_checklists(page, app_server)
         tabs = f.locator("#tabs").inner_text()
-        assert "Dark Souls 3" in tabs
-        assert "Bloodborne" not in tabs and "GTA" not in tabs, tabs
+        assert "Dark Souls" not in tabs and "Bloodborne" not in tabs and "GTA" not in tabs, tabs
+        assert f.locator("#listhead").is_visible() or f.locator("#ltitle").is_visible()
         assert f.locator("#newtop").is_visible(), "New checklist should be visible without scrolling the tabs"
         assert not errors, errors
         browser.close()

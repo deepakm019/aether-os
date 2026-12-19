@@ -205,10 +205,10 @@ for (const key of ['agx', 'dbml']) {
   }
 }
 
-// ---- checklists: Dark Souls 3 items and their groups ----
+// ---- checklists: built-in samples (none right now; user checklists are not flashcards) ----
 {
   const key = 'checklists';
-  const ds = globals(GAMES[key].doc, ['DATA']).DATA.ds3;
+  const ds = globals(GAMES[key].doc, ['DATA']).DATA.ds3 || { title: '', groups: [] };
   startModule(key, ds.groups.map(g => [slug(g.name), g.name]));
   for (const g of ds.groups) {
     const tid = slug(g.name);
