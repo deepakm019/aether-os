@@ -3,7 +3,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Aether Study</title>
-<meta name="description" content="Three study games in one place, saved locally in your browser.">
+<meta name="description" content="Study games and flashcards built from their content, saved locally in your browser.">
 <style>
 @font-face{font-family:"AS Inter";src:url("fonts/inter-latin-var.woff") format("woff");font-weight:100 900;font-display:swap}
 @font-face{font-family:"AS Atkinson";src:url("fonts/atkinson-hyperlegible-regular.woff2") format("woff2");font-weight:400;font-display:swap}
@@ -54,6 +54,52 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
   .viewbar{box-sizing:border-box;margin:0;padding:env(safe-area-inset-top,0px) 16px 0;height:calc(56px + env(safe-area-inset-top,0px));min-height:0;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);flex:0 0 auto;align-items:center}
   #frame{flex:1 1 auto;min-height:0;height:auto;border:0;border-radius:0}
 }
+.card .cta.alt{background:transparent;color:var(--text);border:1px solid var(--line);box-shadow:none;margin-top:6px}
+.fc-wrap{max-width:820px;margin:0 auto;padding-bottom:40px}
+.fc-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 12px;min-height:44px}
+.fc-link{background:transparent;border:0;color:var(--accent);font-weight:600;padding:8px 6px 8px 0;min-height:44px}
+.fc-note{color:var(--muted);font-size:.85rem;line-height:1.4}
+.fc-title{font-size:clamp(24px,3.4vw,30px);letter-spacing:-.03em;margin:4px 0 8px;line-height:1.15}
+.fc-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.fc-stat{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--c,var(--line));border-radius:14px;padding:10px 8px;text-align:center}
+.fc-stat b{display:block;font-family:var(--mono);font-size:1.35rem}
+.fc-stat span{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.fc-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.fc-actions button{flex:1 1 180px}
+.fc-section{margin-top:18px}
+.fc-label{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;margin-bottom:8px}
+.fc-chips{display:flex;flex-wrap:wrap;gap:6px}
+.fc-chip{min-height:36px;padding:6px 11px;border-radius:999px;font-size:.85rem;display:inline-flex;align-items:center;gap:6px}
+.fc-chip i{width:9px;height:9px;border-radius:50%;background:var(--c,var(--accent))}
+.fc-chip[aria-pressed="false"]{opacity:.45}
+.fc-chip[aria-pressed="true"]{border-color:var(--c,var(--accent))}
+.fc-topics{display:grid;gap:8px}
+.fc-topic{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--mc,var(--accent));border-radius:14px;padding:12px}
+.fc-topic small{color:var(--muted)}
+.fc-topic button{flex:0 0 auto;min-height:38px}
+.fc-bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:7px}
+.fc-bar i{display:block;height:100%;background:var(--mc,var(--accent))}
+.fc-type{display:inline-flex;align-items:center;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:999px;background:color-mix(in srgb,var(--c,var(--accent)) 20%,transparent);color:var(--c,var(--accent));border:1px solid color-mix(in srgb,var(--c,var(--accent)) 40%,transparent)}
+.fc-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.fc-progress{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin-bottom:14px}
+.fc-progress i{display:block;height:100%;background:var(--accent);transition:width .2s}
+.fc-card{background:var(--panel);border:2px solid var(--c,var(--line));border-radius:18px;padding:20px 18px;min-height:220px;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow)}
+.fc-q{font-size:1.18rem;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.fc-opts{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.fc-opts li{padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);overflow-wrap:anywhere}
+.fc-opts li.ok{border-color:#3ddc97;background:color-mix(in srgb,#3ddc97 16%,transparent)}
+.fc-letter{display:inline-block;min-width:1.4em;font-weight:700;color:var(--muted)}
+.fc-a{font-size:1.05rem;line-height:1.5;border-top:1px solid var(--line);padding-top:12px;overflow-wrap:anywhere;white-space:pre-wrap}
+.fc-grade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.fc-grade button{min-height:58px;flex-direction:column;gap:2px}
+.fc-grade small{font-weight:500;opacity:.75;font-size:.72rem}
+.fc-grade .primary{background:var(--accent);border-color:var(--accent);color:#0b0d10}
+.fc-search{width:100%;min-height:44px;padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;margin-top:8px}
+.fc-row{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--c,var(--accent));border-radius:12px;padding:10px 12px;margin-top:8px;font-weight:400;min-height:0}
+.fc-row b{font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.fc-row p{margin:4px 0 0;color:var(--muted);font-size:.92rem;line-height:1.5;overflow-wrap:anywhere}
+.fc-empty{color:var(--muted);padding:18px 4px}
+@media (max-width:700px){.fc-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.fc-grade{grid-template-columns:1fr}.fc-grade button{min-height:50px;flex-direction:row;justify-content:space-between}}
 </style>
 </head><body>
 <div class="wrap">
@@ -64,7 +110,7 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
   <header class="top">
     <p class="eyebrow">AstralSurge OS</p>
     <h1 class="h1">Study</h1>
-    <p class="muted">Study games. Progress is saved in your app and included in backups.</p>
+    <p class="muted">Study games, and flashcards built from each game's own content. Progress is saved in your app and included in backups.</p>
   </header>
   <section id="home" class="grid" aria-label="Study items"></section>
   <section id="viewer" hidden>
@@ -75,6 +121,7 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
     </div>
     <iframe id="frame" title="Study game"></iframe>
   </section>
+  <section id="cards-view" hidden></section>
   <p id="notice" class="notice" role="status"></p>
 </div>
 <script>
@@ -274,7 +321,7 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
       html += '<article class="card"><span class="lasttag">' + (id === last ? "Last opened" : "") + '</span>' +
         '<h2>' + esc(g.title) + '</h2><p>' + esc(g.blurb) + '</p>' +
         '<div class="stats"><span>XP <b>' + p.xp + '</b></span><span>Read <b>' + p.read + '</b></span></div>' +
-        '<button class="cta" type="button" data-open="' + id + '">Open</button></article>';
+        '<button class="cta" type="button" data-open="' + id + '">Open</button>' + cardsBtn(id) + '</article>';
     });
     home.innerHTML = html;
   }
@@ -304,7 +351,7 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
   window.addEventListener("resize", fitFrame);
   function show(id){
     if (!GAMES[id]) { showHome(); return; }
-    home.hidden = true; viewer.hidden = false;
+    home.hidden = true; viewer.hidden = false; if (cardsView) cardsView.hidden = true;
     currentId = id;
     frame.style.height = Math.max(440, window.innerHeight - 160) + "px";
     vtitle.textContent = GAMES[id].title;
@@ -318,7 +365,7 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
     window.scrollTo(0, 0);
   }
   function showHome(){
-    home.hidden = false; viewer.hidden = true;
+    home.hidden = false; viewer.hidden = true; if (cardsView) cardsView.hidden = true;
     currentId = null;
     frame.removeAttribute("srcdoc");
     document.title = "Aether Study";
@@ -331,18 +378,239 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
   });
   home.addEventListener("click", function(e){
     var b = e.target.closest("[data-open]");
-    if (b) show(b.getAttribute("data-open"));
+    if (b) return show(b.getAttribute("data-open"));
+    var c = e.target.closest("[data-cards]");
+    if (c) openModule(c.getAttribute("data-cards"));
   });
   document.getElementById("back").addEventListener("click", showHome);
   window.addEventListener("popstate", function(){
     var id = location.hash.replace("#", "");
-    if (id && GAMES[id]) show(id); else showHome();
+    if (id.indexOf("cards/") === 0) openModule(id.slice(6));
+    else if (id && GAMES[id]) show(id); else showHome();
   });
+  /* ---- Flashcards built from each module's own content (study-cards.json) ---- */
+  var cardsView = document.getElementById("cards-view");
+  var CARDS = null, cardsReady = null, fcProg = null;
+  var NEW_PER_DAY = 20, BOX_DAYS = [0, 1, 2, 4, 8, 16];
+  var MODULE_COLOR = {sdq:"#5fc9f8", agx:"#9d88ff", dbml:"#ff8fb8", dsa:"#f0a34e", checklists:"#8fdc9a"};
+  var fc = {mod:null, mode:"module", topic:null, kinds:null, queue:[], total:0, reviewed:0, again:0, good:0, easy:0, showAns:false, browse:"", browseKind:"", limit:60, byId:{}};
+  function isoOf(d){ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function todayIso(){ return isoOf(new Date()); }
+  function addDays(iso, n){ var d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return isoOf(d); }
+  function progress(){
+    if (fcProg) return fcProg;
+    var v = safe(function(){ return JSON.parse(seed["cards-v1"] || "null"); });
+    fcProg = (v && typeof v === "object" && v.cards && typeof v.cards === "object") ? v : {cards:{}, day:{d:"", n:0}};
+    if (!fcProg.day || typeof fcProg.day !== "object") fcProg.day = {d:"", n:0};
+    return fcProg;
+  }
+  function saveProgress(){
+    var v = JSON.stringify(fcProg);
+    seed["cards-v1"] = v;
+    kvWrite(function(st){ st.put(v, STUDY_PREFIX + "cards-v1"); }).catch(function(){
+      safe(function(){ localStorage.setItem("cards-v1", v); });
+    });
+  }
+  function loadCards(){
+    if (cardsReady) return cardsReady;
+    cardsReady = fetch("study-cards.json").then(function(r){
+      if (!r.ok) throw new Error("status " + r.status);
+      return r.json();
+    }).then(function(j){
+      CARDS = j;
+      CARDS.cards.forEach(function(c){ fc.byId[c.id] = c; });
+      return j;
+    });
+    return cardsReady;
+  }
+  function modInfo(id){ return (CARDS && CARDS.modules.find(function(m){ return m.key === id; })) || null; }
+  function modCards(id){ return CARDS ? CARDS.cards.filter(function(c){ return c.m === id; }) : []; }
+  function cardState(c){ return progress().cards[c.id] || null; }
+  function isDue(c){ var s = cardState(c); return !!s && s.d <= todayIso(); }
+  function isNew(c){ return !cardState(c); }
+  function isLearned(c){ var s = cardState(c); return !!s && s.b >= 3; }
+  function dueCount(list){ return list.filter(isDue).length; }
+  function newAllowance(){ var p = progress(); return p.day.d === todayIso() ? Math.max(0, NEW_PER_DAY - (p.day.n || 0)) : NEW_PER_DAY; }
+  function allKinds(){ var o = {}; Object.keys(CARDS.kinds).forEach(function(k){ o[k] = true; }); return o; }
+  function buildQueue(id, topic, kinds){
+    var p = progress(), today = todayIso();
+    var pool = modCards(id).filter(function(c){ return (!topic || c.t === topic) && kinds[c.k]; });
+    var due = pool.filter(isDue).sort(function(a, b){
+      var sa = p.cards[a.id], sb = p.cards[b.id];
+      return (sa.b - sb.b) || (sa.d < sb.d ? -1 : sa.d > sb.d ? 1 : 0);
+    });
+    var fresh = pool.filter(isNew).slice(0, newAllowance());
+    return due.concat(fresh);
+  }
+  function nextBox(c, g){ var s = cardState(c), b = s ? s.b : 0; return Math.min(5, b + (g === "easy" ? 2 : 1)); }
+  function ivlText(c, g){
+    if (g === "again") return "now";
+    var d = BOX_DAYS[nextBox(c, g)];
+    return "in " + d + (d === 1 ? " day" : " days");
+  }
+  function grade(g){
+    var c = fc.queue[0]; if (!c) return;
+    var p = progress(), today = todayIso(), s = p.cards[c.id];
+    if (!s) { if (p.day.d !== today) p.day = {d: today, n: 0}; p.day.n = (p.day.n || 0) + 1; }
+    var nb = g === "again" ? 0 : nextBox(c, g);
+    p.cards[c.id] = {b: nb, d: g === "again" ? today : addDays(today, BOX_DAYS[nb]), n: (s ? s.n : 0) + 1};
+    saveProgress();
+    fc.queue.shift();
+    fc.showAns = false;
+    if (g === "again") { fc.again++; fc.queue.push(c); }
+    else { fc.reviewed++; if (g === "good") fc.good++; else fc.easy++; }
+    fcRender();
+  }
+  function fcStart(topic){
+    fc.topic = topic || null;
+    fc.queue = buildQueue(fc.mod, fc.topic, fc.kinds);
+    fc.total = fc.queue.length; fc.reviewed = 0; fc.again = 0; fc.good = 0; fc.easy = 0; fc.showAns = false;
+    fc.mode = fc.queue.length ? "session" : "module";
+    fcRender();
+  }
+  function kindChip(k){ return '<span class="fc-type" style="--c:' + CARDS.kinds[k] + '">' + esc(k) + '</span>'; }
+  function renderModule(){
+    var m = modInfo(fc.mod), cards = modCards(fc.mod), col = MODULE_COLOR[fc.mod] || "var(--accent)";
+    var due = dueCount(cards), learned = cards.filter(isLearned).length;
+    var learning = cards.filter(function(c){ var s = cardState(c); return s && s.b > 0 && s.b < 3; }).length;
+    var fresh = cards.filter(isNew).length, queue = buildQueue(fc.mod, null, fc.kinds).length;
+    var kinds = Object.keys(CARDS.kinds).filter(function(k){ return cards.some(function(c){ return c.k === k; }); });
+    var chips = kinds.map(function(k){
+      return '<button type="button" class="fc-chip" aria-pressed="' + !!fc.kinds[k] + '" data-kind="' + esc(k) + '" style="--c:' + CARDS.kinds[k] + '"><i></i>' + esc(k) + '</button>';
+    }).join("");
+    var topics = m.topics.map(function(t){
+      var tc = cards.filter(function(c){ return c.t === t.id; });
+      if (!tc.length) return "";
+      var pct = Math.round(tc.filter(isLearned).length / tc.length * 100);
+      return '<div class="fc-topic" style="--mc:' + col + '"><div style="min-width:0"><b>' + esc(t.name) + '</b><small> · ' + dueCount(tc) + ' due · ' + tc.length + ' cards</small><div class="fc-bar"><i style="width:' + pct + '%"></i></div></div><button type="button" data-topic="' + esc(t.id) + '">Study</button></div>';
+    }).join("");
+    return '<div class="fc-head"><button type="button" class="fc-link" data-fc="home">‹ Modules</button><span class="fc-note">Space shows the answer · 1 2 3 grade</span></div>' +
+      '<div class="eyebrow" style="color:' + col + '">Flashcards</div><h2 class="fc-title">' + esc(m.title) + '</h2>' +
+      '<p class="muted">Every card comes from this module\'s own content: quiz questions, definitions, concepts, walkthroughs and checklist items.</p>' +
+      '<div class="fc-stats"><div class="fc-stat" style="--c:' + col + '"><b>' + due + '</b><span>Due</span></div><div class="fc-stat"><b>' + Math.min(fresh, newAllowance()) + '</b><span>New today</span></div><div class="fc-stat"><b>' + learning + '</b><span>Learning</span></div><div class="fc-stat"><b>' + learned + '</b><span>Learned</span></div></div>' +
+      '<div class="fc-actions"><button class="cta" type="button" data-fc="start"' + (queue ? '' : ' disabled') + '>' + (queue ? 'Review ' + queue + ' now' : 'Nothing due right now') + '</button><button type="button" data-fc="browse">Browse all ' + cards.length + '</button></div>' +
+      '<div class="fc-section"><div class="fc-label">Card types</div><div class="fc-chips">' + chips + '</div></div>' +
+      '<div class="fc-section"><div class="fc-label">Topics</div><div class="fc-topics">' + topics + '</div></div>';
+  }
+  function renderSession(){
+    var c = fc.queue[0];
+    if (!c) return renderSummary();
+    var m = modInfo(fc.mod), tname = (m.topics.find(function(t){ return t.id === c.t; }) || {}).name || "";
+    var pct = fc.total ? Math.round(fc.reviewed / fc.total * 100) : 0;
+    var opts = c.o ? '<ol class="fc-opts">' + c.o.map(function(o, i){
+      var ok = fc.showAns && o === c.a;
+      return '<li' + (ok ? ' class="ok"' : '') + '><span class="fc-letter">' + String.fromCharCode(65 + i) + '</span> ' + esc(o) + '</li>';
+    }).join("") + '</ol>' : "";
+    var answer = fc.showAns ? '<div class="fc-a">' + esc(c.a) + '</div>' + (c.n ? '<p class="fc-note">' + esc(c.n) + '</p>' : '') : "";
+    var actions = fc.showAns
+      ? '<div class="fc-grade"><button type="button" data-grade="again">Again<small>' + ivlText(c, "again") + '</small></button><button type="button" class="primary" data-grade="good">Good<small>' + ivlText(c, "good") + '</small></button><button type="button" data-grade="easy">Easy<small>' + ivlText(c, "easy") + '</small></button></div>'
+      : '<button class="cta" type="button" data-fc="show">Show answer</button>';
+    return '<div class="fc-head"><button type="button" class="fc-link" data-fc="module">Stop</button><span class="fc-note">' + fc.reviewed + ' of ' + fc.total + '</span></div>' +
+      '<div class="fc-progress"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="fc-card" style="--c:' + CARDS.kinds[c.k] + '"><div class="fc-meta">' + kindChip(c.k) + '<span class="fc-note">' + esc(tname) + (c.src ? ' · ' + esc(c.src) : '') + '</span></div>' +
+      '<div class="fc-q">' + esc(c.q) + '</div>' + opts + answer + '</div>' + actions;
+  }
+  function renderSummary(){
+    var more = buildQueue(fc.mod, fc.topic, fc.kinds).length;
+    return '<div class="fc-head"><button type="button" class="fc-link" data-fc="module">‹ Back</button></div>' +
+      '<div class="eyebrow">Session complete</div><h2 class="fc-title">' + fc.reviewed + ' cards reviewed</h2>' +
+      '<div class="fc-stats"><div class="fc-stat"><b>' + fc.good + '</b><span>Good</span></div><div class="fc-stat"><b>' + fc.easy + '</b><span>Easy</span></div><div class="fc-stat"><b>' + fc.again + '</b><span>Again</span></div><div class="fc-stat"><b>' + more + '</b><span>Still due</span></div></div>' +
+      '<div class="fc-actions">' + (more ? '<button class="cta" type="button" data-fc="again-session">Keep going</button>' : '') + '<button type="button" data-fc="module">Back to module</button></div>';
+  }
+  function renderBrowse(){
+    var cards = modCards(fc.mod).filter(function(c){
+      return (!fc.browseKind || c.k === fc.browseKind) && (!fc.browse || (c.q + " " + c.a).toLowerCase().indexOf(fc.browse) >= 0);
+    });
+    var kinds = Object.keys(CARDS.kinds).filter(function(k){ return modCards(fc.mod).some(function(c){ return c.k === k; }); });
+    var chips = '<button type="button" class="fc-chip" aria-pressed="' + !fc.browseKind + '" data-browse-kind="">All</button>' + kinds.map(function(k){
+      return '<button type="button" class="fc-chip" aria-pressed="' + (fc.browseKind === k) + '" data-browse-kind="' + esc(k) + '" style="--c:' + CARDS.kinds[k] + '"><i></i>' + esc(k) + '</button>';
+    }).join("");
+    return '<div class="fc-head"><button type="button" class="fc-link" data-fc="module">‹ Back</button><span class="fc-note">' + cards.length + ' cards</span></div>' +
+      '<h2 class="fc-title">Browse ' + esc(modInfo(fc.mod).title) + '</h2>' +
+      '<input class="fc-search" id="fc-search" type="search" placeholder="Search questions and answers" aria-label="Search cards" value="' + esc(fc.browse) + '">' +
+      '<div class="fc-section"><div class="fc-chips">' + chips + '</div></div><div id="fc-browse-list">' + browseList(cards) + '</div>';
+  }
+  function browseList(cards){
+    var shown = cards.slice(0, fc.limit);
+    var rows = shown.map(function(c){
+      var open = fc.byId[c.id] && fc.openRow === c.id;
+      return '<button type="button" class="fc-row" style="--c:' + CARDS.kinds[c.k] + '" data-row="' + esc(c.id) + '">' + kindChip(c.k) +
+        '<b>' + esc(c.q) + '</b>' + (open ? '<p>' + esc(c.a) + (c.n ? '<br>' + esc(c.n) : '') + '</p>' : '') + '</button>';
+    }).join("");
+    var more = cards.length > fc.limit ? '<div class="fc-actions"><button type="button" data-more="1">Show more (' + (cards.length - fc.limit) + ' left)</button></div>' : "";
+    return (rows || '<div class="fc-empty">No cards match.</div>') + more;
+  }
+  function fcRender(){
+    if (!cardsView) return;
+    if (!CARDS) { cardsView.innerHTML = '<div class="fc-empty">Flashcards could not be loaded. Check your connection, then reload.</div>'; return; }
+    var html = fc.mode === "session" ? renderSession() : fc.mode === "browse" ? renderBrowse() : renderModule();
+    cardsView.innerHTML = '<div class="fc-wrap">' + html + '</div>';
+  }
+  function openModule(id){
+    if (!modInfo(id)) { showHome(); return; }
+    if (fc.mod !== id) { fc.mod = id; fc.kinds = allKinds(); fc.browse = ""; fc.browseKind = ""; fc.limit = 60; fc.openRow = null; }
+    fc.mode = "module";
+    home.hidden = true; viewer.hidden = true; cardsView.hidden = false;
+    document.title = modInfo(id).title + " flashcards | Aether Study";
+    safe(function(){ if (location.hash !== "#cards/" + id) history.pushState(null, "", "#cards/" + id); });
+    fcRender();
+    window.scrollTo(0, 0);
+  }
+  function cardsBtn(id){
+    if (!CARDS || !modInfo(id)) return "";
+    return '<button class="cta alt" type="button" data-cards="' + id + '">Flashcards · ' + dueCount(modCards(id)) + ' due</button>';
+  }
+  cardsView.addEventListener("click", function(e){
+    var t = e.target.closest("[data-fc],[data-kind],[data-topic],[data-grade],[data-row],[data-more],[data-browse-kind]");
+    if (!t) return;
+    if (t.hasAttribute("data-grade")) return grade(t.getAttribute("data-grade"));
+    if (t.hasAttribute("data-topic")) return fcStart(t.getAttribute("data-topic"));
+    if (t.hasAttribute("data-kind")) {
+      var k = t.getAttribute("data-kind");
+      fc.kinds[k] = !fc.kinds[k];
+      if (!Object.keys(fc.kinds).some(function(x){ return fc.kinds[x]; })) fc.kinds[k] = true;
+      return fcRender();
+    }
+    if (t.hasAttribute("data-browse-kind")) { fc.browseKind = t.getAttribute("data-browse-kind"); return fcRender(); }
+    if (t.hasAttribute("data-row")) { var id = t.getAttribute("data-row"); fc.openRow = fc.openRow === id ? null : id; var list = document.getElementById("fc-browse-list"); if (list) list.innerHTML = browseList(filteredBrowse()); return; }
+    if (t.hasAttribute("data-more")) { fc.limit += 60; var l2 = document.getElementById("fc-browse-list"); if (l2) l2.innerHTML = browseList(filteredBrowse()); return; }
+    var act = t.getAttribute("data-fc");
+    if (act === "home") return showHome();
+    if (act === "module") { fc.mode = "module"; fc.queue = []; return fcRender(); }
+    if (act === "start") return fcStart(null);
+    if (act === "again-session") return fcStart(fc.topic);
+    if (act === "browse") { fc.mode = "browse"; fc.limit = 60; fc.browse = ""; fc.browseKind = ""; return fcRender(); }
+    if (act === "show") { fc.showAns = true; return fcRender(); }
+  });
+  cardsView.addEventListener("input", function(e){
+    if (!e.target.matches("#fc-search")) return;
+    fc.browse = e.target.value.toLowerCase().trim();
+    fc.limit = 60;
+    var list = document.getElementById("fc-browse-list");
+    if (list) list.innerHTML = browseList(filteredBrowse());
+  });
+  function filteredBrowse(){
+    return modCards(fc.mod).filter(function(c){
+      return (!fc.browseKind || c.k === fc.browseKind) && (!fc.browse || (c.q + " " + c.a).toLowerCase().indexOf(fc.browse) >= 0);
+    });
+  }
+  document.addEventListener("keydown", function(e){
+    if (cardsView.hidden || fc.mode !== "session" || !fc.queue.length) return;
+    if (e.target && e.target.matches && e.target.matches("input,textarea,select")) return;
+    if (e.key === " " && !fc.showAns) { e.preventDefault(); fc.showAns = true; fcRender(); }
+    else if (fc.showAns && (e.key === "1" || e.key === "2" || e.key === "3")) {
+      grade(e.key === "1" ? "again" : e.key === "2" ? "good" : "easy");
+    }
+  });
+
   var start = location.hash.replace("#", "");
   applyAppTheme();
   boot().then(function(){
+    return loadCards().catch(function(){ return null; });
+  }).then(function(){
     renderHome();
-    if (start && GAMES[start]) show(start);
+    if (start.indexOf("cards/") === 0) openModule(start.slice(6));
+    else if (start && GAMES[start]) show(start);
   });
 })();
 </script>
