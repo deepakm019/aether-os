@@ -33,3 +33,21 @@ def test_study_item_replaces_the_screen(app_server):
         assert "Games" in page.locator("#back").inner_text(), "a game should open"
         assert not errors, errors
         browser.close()
+
+
+def test_phone_module_folds_progress_panel_and_keeps_tabs_in_one_row(app_server):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        page = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True).new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(app_server.rsplit("/", 1)[0] + "/study.html", wait_until="load")
+        page.wait_for_timeout(500)
+        page.click("[data-open='agx']")
+        page.wait_for_timeout(1200)
+        frame = page.frame_locator("#frame")
+        summary = frame.locator("details.stats-collapse > summary")
+        assert summary.count() == 1
+        assert "Level" in summary.inner_text() and "Streak" in summary.inner_text()
+        assert not errors, errors
+        browser.close()

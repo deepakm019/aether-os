@@ -271,8 +271,39 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
     "p,li{font-size:1rem}" +
     "pre,code{white-space:pre-wrap!important;word-break:break-word}pre{overflow-x:auto;font-size:13px!important}" +
     "table{display:block;overflow-x:auto;max-width:100%}img,svg{max-width:100%;height:auto}" +
-    ".tabs{position:sticky!important;top:0!important;z-index:5;margin:0 0 14px!important;flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none;background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:14px!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:6px!important;gap:6px!important}" +
-    ".tabs::-webkit-scrollbar{display:none}.tabs button{min-height:42px;flex:0 0 auto;white-space:nowrap}";
+    ".tabs,.tabs2,.agx-tabs{position:sticky!important;top:0!important;z-index:5;margin:0 0 14px!important;flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none;background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:14px!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:6px!important;gap:6px!important}" +
+    ".tabs::-webkit-scrollbar,.tabs2::-webkit-scrollbar,.agx-tabs::-webkit-scrollbar{display:none}.tabs button,.tabs2 button,.agx-tabs button{min-height:42px;flex:0 0 auto;white-space:nowrap}" +
+    "@media (max-width:700px){.stats-collapse{margin:0 0 12px}.stats-collapse>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-family:var(--mono);font-size:14px;color:var(--muted)}.stats-collapse>summary::-webkit-details-marker{display:none}.stats-collapse>summary::after{content:\"\\25BE\";margin-left:auto}.stats-collapse[open]>summary{margin-bottom:10px}.stats-collapse[open]>summary::after{content:\"\\25B4\"}}";
+  // Runs inside each game frame on phones only. Finds the progress panel near the top (the smallest
+  // element that holds Level, XP and Streak together) and folds it into a <details> whose summary
+  // keeps the key numbers visible. Tap to open the full panel. Modules keep their own markup.
+  function compactStats(){
+    if (!window.matchMedia || !matchMedia("(max-width:700px)").matches) return;
+    function fold(){
+      if (document.querySelector(".stats-collapse")) return true;
+      var best = null;
+      [].forEach.call(document.body.querySelectorAll("*"), function(e){
+        if (e.closest("details") || e.tagName === "SCRIPT" || e.tagName === "STYLE") return;
+        var t = e.textContent || "";
+        if (t.length < 20 || t.length > 420) return;
+        if (!/level/i.test(t) || !/\bxp\b/i.test(t) || !/streak/i.test(t)) return;
+        if (!/level[\s\S]{0,20}?\d/i.test(t) || !/streak[\s\S]{0,12}?\d/i.test(t)) return; // numbers present: skips explanatory text
+        if (e.getBoundingClientRect().top > window.innerHeight * 1.5) return;
+        if (!best || t.length < best.textContent.length) best = e;
+      });
+      if (!best || !best.parentNode) return false;
+      var txt = best.innerText || best.textContent || "";
+      var lv = /level[\s\S]{0,20}?(\d+)/i.exec(txt), xp = /\bxp[\s\S]{0,12}?(\d+)/i.exec(txt), st = /streak[\s\S]{0,12}?(\d+)/i.exec(txt);
+      if (!lv || !st) return false; // values are filled in by the module's own script: wait for them
+      var label = "Level " + lv[1] + (xp ? " \u00b7 XP " + xp[1] : "") + " \u00b7 Streak " + st[1];
+      var d = document.createElement("details"); d.className = "stats-collapse";
+      var sm = document.createElement("summary"); sm.textContent = label; d.appendChild(sm);
+      best.parentNode.insertBefore(d, best); d.appendChild(best);
+      return true;
+    }
+    var tries = 0;
+    (function poll(){ if (fold() || ++tries > 20) return; setTimeout(poll, 200); })();
+  }
   function withStore(doc){
     var shim = '<script>(function(){document.documentElement.setAttribute("data-theme","' + themeAttr() + '");var seed='  + JSON.stringify(seed).replace(/</g, "\\u003c") +
       ';var P=Storage.prototype;' +
@@ -282,7 +313,9 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
       '})();</' + 'script>';
     doc = doc.replace(/<link[^>]*fonts\.(googleapis|gstatic)\.com[^>]*>/gi, '');
     doc = doc.replace('<head>', '<head>' + shim);
-    return doc.replace('</head>', '<style>' + frameCss() + READ_CSS + '</style></head>');
+    doc = doc.replace('</head>', '<style>' + frameCss() + READ_CSS + '</style></head>');
+    var fold = '<script>(' + compactStats.toString() + ')();</' + 'script>';
+    return /<\/body>/i.test(doc) ? doc.replace(/<\/body>/i, fold + '</body>') : doc + fold;
   }
   window.addEventListener("message", function(e){
     if (e.origin !== location.origin || !e.data || !e.data.aetherStudy || !frame || e.source !== frame.contentWindow) return;
