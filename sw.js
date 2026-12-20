@@ -1,4 +1,4 @@
-const CACHE_NAME = 'astralsurge-os-v5.206';
+const CACHE_NAME = 'astralsurge-os-v5.207';
 const APP_SHELL = [
     new URL('./', self.location.href).href,
     new URL('./index.html', self.location.href).href,
@@ -6,11 +6,6 @@ const APP_SHELL = [
     new URL('./standalone.html', self.location.href).href,
     new URL('./study.html', self.location.href).href,
     new URL('./study-cards.json', self.location.href).href,
-    new URL('./study-docs/sdq.html', self.location.href).href,
-    new URL('./study-docs/agx.html', self.location.href).href,
-    new URL('./study-docs/dsa.html', self.location.href).href,
-    new URL('./study-docs/dbml.html', self.location.href).href,
-    new URL('./study-docs/checklists.html', self.location.href).href,
     new URL('./manifest.json', self.location.href).href,
     new URL('./manifest-study.json', self.location.href).href,
     new URL('./fonts/inter-latin-var.woff', self.location.href).href,
