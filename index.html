@@ -1241,6 +1241,7 @@ html[data-theme="light"] .task-card,html[data-theme="light"] .task-card-title{co
 .fc-empty{color:var(--muted);padding:18px 4px}
 @media (max-width:700px){.fc-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.fc-grade{grid-template-columns:1fr}.fc-grade button{min-height:50px;flex-direction:row;justify-content:space-between}}
 .fc-picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:14px}.fc-pick{display:grid;gap:6px;text-align:left;padding:16px;border-radius:15px;border:1px solid var(--line);border-left:4px solid var(--c);background:var(--panel);color:var(--text);font:inherit;min-height:74px;cursor:pointer}.fc-pick b{font-size:1rem}.fc-pick span{color:var(--muted);font-size:.85rem}
+.fc-grade button{display:grid;gap:3px;justify-items:center}.fc-grade button small{display:block;font-size:.78rem;font-weight:500;opacity:.8}
 </style>
 <style id="checkin-css">
 .checkin-card .ck-buttons{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
@@ -9995,7 +9996,7 @@ var Flashcards = (function(){
       '<div class="eyebrow" style="color:' + col + '">Flashcards</div><h2 class="fc-title">' + esc(m.title) + '</h2>' +
       '<p class="muted">Every card comes from this module\'s own content: quiz questions, definitions, concepts, walkthroughs and checklist items.</p>' +
       '<div class="fc-stats"><div class="fc-stat" style="--c:' + col + '"><b>' + due + '</b><span>Due</span></div><div class="fc-stat"><b>' + Math.min(fresh, newAllowance()) + '</b><span>New today</span></div><div class="fc-stat"><b>' + learning + '</b><span>Learning</span></div><div class="fc-stat"><b>' + learned + '</b><span>Learned</span></div></div>' +
-      '<div class="fc-actions"><button class="cta" type="button" data-fc="start"' + (queue ? '' : ' disabled') + '>' + (queue ? 'Review ' + queue + ' now' : 'Nothing due right now') + '</button><button type="button" data-fc="browse">Browse all ' + cards.length + '</button></div>' +
+      '<div class="fc-actions"><button class="btn primary" type="button" data-fc="start"' + (queue ? '' : ' disabled') + '>' + (queue ? 'Review ' + queue + ' now' : 'Nothing due right now') + '</button><button type="button" data-fc="browse">Browse all ' + cards.length + '</button></div>' +
       '<div class="fc-section"><div class="fc-label">Card types</div><div class="fc-chips">' + chips + '</div></div>' +
       '<div class="fc-section"><div class="fc-label">Topics</div><div class="fc-topics">' + topics + '</div></div>';
   }
@@ -10011,7 +10012,7 @@ var Flashcards = (function(){
     var answer = fc.showAns ? '<div class="fc-a">' + esc(c.a) + '</div>' + (c.n ? '<p class="fc-note">' + esc(c.n) + '</p>' : '') : "";
     var actions = fc.showAns
       ? '<div class="fc-grade"><button type="button" data-grade="again">Again<small>' + ivlText(c, "again") + '</small></button><button type="button" class="primary" data-grade="good">Good<small>' + ivlText(c, "good") + '</small></button><button type="button" data-grade="easy">Easy<small>' + ivlText(c, "easy") + '</small></button></div>'
-      : '<button class="cta" type="button" data-fc="show">Show answer</button>';
+      : '<div class="fc-actions"><button class="btn primary" type="button" data-fc="show">Show answer</button><button class="btn" type="button" data-fc="skip">Skip</button></div>';
     return '<div class="fc-head"><button type="button" class="fc-link" data-fc="module">Stop</button><span class="fc-note">' + fc.reviewed + ' of ' + fc.total + '</span></div>' +
       '<div class="fc-progress"><i style="width:' + pct + '%"></i></div>' +
       '<div class="fc-card" style="--c:' + CARDS.kinds[c.k] + '"><div class="fc-meta">' + kindChip(c.k) + '<span class="fc-note">' + esc(tname) + (c.src ? ' · ' + esc(c.src) : '') + '</span></div>' +
@@ -10022,7 +10023,7 @@ var Flashcards = (function(){
     return '<div class="fc-head"><button type="button" class="fc-link" data-fc="module">‹ Back</button></div>' +
       '<div class="eyebrow">Session complete</div><h2 class="fc-title">' + fc.reviewed + ' cards reviewed</h2>' +
       '<div class="fc-stats"><div class="fc-stat"><b>' + fc.good + '</b><span>Good</span></div><div class="fc-stat"><b>' + fc.easy + '</b><span>Easy</span></div><div class="fc-stat"><b>' + fc.again + '</b><span>Again</span></div><div class="fc-stat"><b>' + more + '</b><span>Still due</span></div></div>' +
-      '<div class="fc-actions">' + (more ? '<button class="cta" type="button" data-fc="again-session">Keep going</button>' : '') + '<button type="button" data-fc="module">Back to module</button></div>';
+      '<div class="fc-actions">' + (more ? '<button class="btn primary" type="button" data-fc="again-session">Keep going</button>' : '') + '<button type="button" class="btn" data-fc="module">Back to module</button></div>';
   }
   function renderBrowse(){
     var cards = modCards(fc.mod).filter(function(c){
@@ -10075,6 +10076,7 @@ var Flashcards = (function(){
     if (act === "again-session") return fcStart(fc.topic);
     if (act === "browse") { fc.mode = "browse"; fc.limit = 60; fc.browse = ""; fc.browseKind = ""; return fcRender(); }
     if (act === "show") { fc.showAns = true; return fcRender(); }
+    if (act === "skip") { var skipped = fc.queue.shift(); if (skipped) fc.queue.push(skipped); fc.showAns = false; return fcRender(); }
   }
   function onInput(e){
     if (!e.target.matches("#fc-search")) return;

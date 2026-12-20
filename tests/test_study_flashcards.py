@@ -85,3 +85,20 @@ def test_browse_search_and_type_filter(app_server):
         assert page.locator(".fc-row").count() >= 1
         assert not errors, errors
         browser.close()
+
+
+def test_skip_moves_to_another_card_without_grading(app_server):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        page, errors = _open(browser, app_server)
+        _open_flashcards(page)
+        page.click("[data-pick='sdq']")
+        page.click("button:has-text('Review')")
+        page.wait_for_selector(".fc-card")
+        first = page.inner_text(".fc-q")
+        page.click("button:has-text('Skip')")
+        page.wait_for_timeout(200)
+        assert page.inner_text(".fc-q") != first
+        assert "0 of" in page.inner_text(".fc-wrap")
+        assert not errors, errors
+        browser.close()
