@@ -37,7 +37,7 @@ def test_study_progress_uses_app_database(app_server):
         assert migrated and json.loads(migrated)["xp"] == 7, migrated
 
         # Progress saved from inside a game goes to the app database and shows on the card.
-        card.locator("button.cta").click()
+        card.locator("button.card-open").click()
         page.wait_for_timeout(900)
         page.wait_for_timeout(300)
         game = [f for f in page.frames if f.url.startswith("about:srcdoc")][0]

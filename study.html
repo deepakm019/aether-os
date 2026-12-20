@@ -35,8 +35,11 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 .grid{display:grid;grid-template-columns:1fr;gap:10px}
 @media (min-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:8px}
-.card h2{font-size:1.1rem;line-height:1.3;margin:0;font-weight:700}
-.card p{margin:0;color:var(--muted);font-size:.95rem;line-height:1.5}
+.card-title{display:block;font-size:1.1rem;line-height:1.3;font-weight:700}
+.card-blurb{display:block;margin:0;color:var(--muted);font-size:.95rem;line-height:1.5}
+.card-open{display:block;width:100%;padding:0;margin:0;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.card-chev{display:none}
+.card-main{display:block;min-width:0}
 .lasttag{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
 .lasttag:empty{display:none}
 .stats{display:flex;gap:14px;font-family:var(--mono);font-size:.85rem;color:var(--muted);flex-wrap:wrap}
@@ -61,6 +64,22 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
 }
 
 /* Study hub: module cards with a colour bar, pill actions and a summary row. */
+@media (max-width:700px){
+  .hub-intro{display:none}
+  .study-summary{margin-top:10px}
+  #home{gap:8px}
+  #home .card{padding:0;gap:0;border-radius:16px;flex-direction:column}
+  #home .card::before{top:0;bottom:0;left:0;right:auto;width:4px;height:auto}
+  #home .card-open{display:flex;align-items:center;gap:12px;min-height:76px;padding:12px 14px 12px 18px}
+  #home .card-main{flex:1 1 auto;display:grid;gap:3px}
+  #home .card-num{display:none}
+  #home .card-top{min-height:0}
+  #home .card-title{font-size:1.05rem;line-height:1.25}
+  #home .card-blurb{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;font-size:.85rem;line-height:1.35}
+  #home .stats{font-size:.75rem;gap:10px}
+  #home .card-chev{display:block;flex:0 0 auto;font-size:1.6rem;line-height:1;color:var(--muted)}
+  #home .card-actions{display:none}
+}
 .study-summary{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .pill-stat{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:.88rem;color:var(--muted)}
 .pill-stat b{font-family:var(--mono);color:var(--text)}
@@ -69,8 +88,8 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
 .card-top{display:flex;align-items:center;gap:10px;min-height:24px}
 .card-num{font-family:var(--mono);font-size:.78rem;font-weight:700;letter-spacing:.08em;color:var(--mc,var(--accent))}
 #home .lasttag{margin-left:auto;font-family:inherit;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:999px;background:color-mix(in srgb,var(--mc,var(--accent)) 16%,transparent);color:var(--mc,var(--accent));font-weight:700}
-#home .card h2{font-size:1.25rem;letter-spacing:-.01em}
-#home .card p{font-size:.95rem}
+#home .card-title{font-size:1.25rem;letter-spacing:-.01em}
+#home .card-blurb{font-size:.95rem}
 #home .stats{gap:6px 16px;margin-top:2px}
 .card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .card-actions .cta{flex:1 1 150px;width:auto;min-height:44px;margin:0;border-radius:999px;font-size:.95rem;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;box-shadow:none}
@@ -85,9 +104,9 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
     <a class="btn" href="index.html">Back to app</a>
   </div>
   <header class="top">
-    <p class="eyebrow">AstralSurge OS</p>
+    <p class="eyebrow hub-intro">AstralSurge OS</p>
     <h1 class="h1">Study</h1>
-    <p class="muted">Study games, and flashcards built from each game's own content. Progress is saved in your app and included in backups.</p>
+    <p class="muted hub-intro">Study games, and flashcards built from each game's own content. Progress is saved in your app and included in backups.</p>
     <div id="study-summary" class="study-summary" aria-live="polite"></div>
   </header>
   <section id="home" class="grid" aria-label="Study items"></section>
@@ -252,8 +271,8 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
     "p,li{font-size:1rem}" +
     "pre,code{white-space:pre-wrap!important;word-break:break-word}pre{overflow-x:auto;font-size:13px!important}" +
     "table{display:block;overflow-x:auto;max-width:100%}img,svg{max-width:100%;height:auto}" +
-    ".tabs{position:static!important;top:auto!important;margin:0 0 16px!important;flex-wrap:wrap!important;overflow:visible!important;background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:14px!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:6px!important;gap:6px!important}" +
-    ".tabs button{min-height:42px;flex:1 1 auto;white-space:nowrap}";
+    ".tabs{position:sticky!important;top:0!important;z-index:5;margin:0 0 14px!important;flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none;background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:14px!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:6px!important;gap:6px!important}" +
+    ".tabs::-webkit-scrollbar{display:none}.tabs button{min-height:42px;flex:0 0 auto;white-space:nowrap}";
   function withStore(doc){
     var shim = '<script>(function(){document.documentElement.setAttribute("data-theme","' + themeAttr() + '");var seed='  + JSON.stringify(seed).replace(/</g, "\\u003c") +
       ';var P=Storage.prototype;' +
@@ -308,8 +327,8 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
       html += '<article class="card" style="--mc:' + col + '">' +
         '<div class="card-top"><span class="card-num">' + String(n).padStart(2, "0") + '</span>' +
         (id === last ? '<span class="lasttag">Last opened</span>' : '') + '</div>' +
-        '<h2>' + esc(g.title) + '</h2><p>' + esc(g.blurb) + '</p>' +
-        '<div class="stats"><span>XP <b>' + p.xp + '</b></span><span>Read <b>' + p.read + '</b></span></div>' +
+        '<button class="card-open" type="button" data-open="' + id + '"><span class="card-main"><span class="card-title">' + esc(g.title) + '</span><span class="card-blurb">' + esc(g.blurb) + '</span>' +
+        '<span class="stats"><span>XP <b>' + p.xp + '</b></span><span>Read <b>' + p.read + '</b></span></span></span><span class="card-chev" aria-hidden="true">&rsaquo;</span></button>' +
         '<div class="card-actions"><button class="cta" type="button" data-open="' + id + '">Open</button></div></article>';
     });
     var sum = document.getElementById("study-summary");

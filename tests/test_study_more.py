@@ -28,7 +28,7 @@ def test_study_item_replaces_the_screen(app_server):
         page.wait_for_timeout(500)
         assert page.locator("#app").count() == 0, "the app shell should not wrap the study page"
         assert "System Design Quest" in page.locator("body").inner_text()
-        page.get_by_role("button", name="Open").first.click()
+        page.locator("button.card-open").first.click()
         page.wait_for_timeout(800)
         assert "Games" in page.locator("#back").inner_text(), "a game should open"
         assert not errors, errors

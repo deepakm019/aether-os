@@ -9,8 +9,8 @@ def _open_checklists(page, base):
     page.goto(urllib.parse.urljoin(base, "study.html"), wait_until="load")
     page.wait_for_timeout(400)
     card = page.locator("article,section,div").filter(has_text="Checklists").filter(
-        has=page.get_by_role("button", name="Open")).last
-    card.get_by_role("button", name="Open").first.click()
+        has=page.locator("button.card-open")).last
+    card.locator("button.card-open").first.click()
     page.wait_for_timeout(700)
     return page.frame_locator("#frame")
 
