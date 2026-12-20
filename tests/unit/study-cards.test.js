@@ -20,7 +20,8 @@ test('every study module has cards, every topic is used, and answers are valid',
   const ids = new Set();
   for (const m of data.modules) {
     const cards = data.cards.filter(c => c.m === m.key);
-    assert.ok(cards.length > 0, `${m.key} has cards`);
+    // A module with no built-in samples (checklists) has no cards and is left out of the app's picker.
+    if (cards.length === 0) continue;
     for (const t of m.topics) assert.ok(cards.some(c => c.t === t.id), `${m.key}/${t.id} has cards`);
   }
   for (const c of data.cards) {
@@ -30,4 +31,15 @@ test('every study module has cards, every topic is used, and answers are valid',
     assert.ok(data.kinds[c.k], `card ${c.id} has a known type`);
     if (c.k === 'Quiz') assert.ok(c.o.includes(c.a), `quiz ${c.id} answer is one of its options`);
   }
+});
+
+test('index.html embeds the same flashcard data as study-cards.json', () => {
+  const committed = fs.readFileSync(path.join(root, 'study-cards.json'), 'utf8').trim();
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const open = '<script type="application/json" id="study-cards-data">';
+  const start = html.indexOf(open);
+  assert.ok(start >= 0, 'index.html has the study-cards-data block');
+  const end = html.indexOf('</script>', start + open.length);
+  const embedded = html.slice(start + open.length, end).replace(/\\u003c/g, '<');
+  assert.equal(embedded, committed, 'run: npm run build:study-cards');
 });

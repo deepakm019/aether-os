@@ -16,7 +16,7 @@ const check = (name, ok, detail = '') => {
 
 // 1. Application HTML: exactly one inline script block that must parse.
 const html = read('index.html');
-const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
+const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*\btype="application\/json")[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
 check('index.html has an inline app script', scripts.length >= 1, `${scripts.length} block(s)`);
 scripts.forEach((code, i) => {
   try {

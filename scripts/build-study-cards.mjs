@@ -232,3 +232,14 @@ const kinds = {
 const out = { version: 1, modules, kinds, cards };
 const outPath = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, 'study-cards.json');
 fs.writeFileSync(outPath, JSON.stringify(out) + '\n');
+// The app's Content-Security-Policy blocks network reads, so the same data is embedded in index.html.
+if (!process.argv[2]) {
+  const indexPath = path.join(root, 'index.html');
+  const html = fs.readFileSync(indexPath, 'utf8');
+  const open = '<script type="application/json" id="study-cards-data">';
+  const start = html.indexOf(open);
+  const end = start < 0 ? -1 : html.indexOf('</script>', start);
+  if (start < 0 || end < 0) throw new Error('index.html is missing the study-cards-data block');
+  const json = JSON.stringify(out).replace(/</g, '\\u003c');
+  fs.writeFileSync(indexPath, html.slice(0, start + open.length) + json + html.slice(end));
+}
