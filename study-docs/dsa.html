@@ -1,0 +1,2605 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"><script>(function(){window.addEventListener("error",function(e){if(!e.message||/ResizeObserver|Script error/i.test(e.message)){e.stopImmediatePropagation();}},true);try{var t=window.localStorage;t.getItem("__probe__");}catch(e){var mem={};try{Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null;},setItem:function(k,v){mem[k]=String(v);},removeItem:function(k){delete mem[k];},clear:function(){mem={};},key:function(i){return Object.keys(mem)[i]||null;},get length(){return Object.keys(mem).length;}}});}catch(x){}}try{var sp=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){try{sp.call(this,k,v);}catch(e){}};}catch(e){}})();</script><style>/* ==========================================================
+   ASTRALSURGE v7.1: dark-first engineering journal
+   Tokens → base → components → display options → responsive
+   ========================================================== */
+
+/* ---------- 1. Tokens ---------- */
+:root{
+  --font:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --body-font:var(--font);
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --radius:18px;--max:1280px;--reading:740px;--post-lh:1.9;
+  --accent:#9d88ff;--accent-ink:#0b0d10;
+  --grid:color-mix(in srgb,var(--accent) 5%,transparent);
+  --grid-strong:color-mix(in srgb,var(--accent) 16%,transparent);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.08);
+  --shadow-lg:0 18px 40px rgba(0,0,0,.22);
+  color-scheme:dark;
+}
+:root,:root[data-theme="dark"]{
+  --bg:#0c0e11;--surface:#15181d;--surface-2:#191d23;
+  --border:#262b33;--border-strong:#353b46;
+  --text:#f2f1ed;--muted:#989ea8;--link:#b7a9ff;
+}
+:root[data-theme="light"]{
+  --bg:#f5f6f8;--surface:#ffffff;--surface-2:#f7f8fa;
+  --border:#d9dde4;--border-strong:#c4cbd5;
+  --text:#171a1f;--muted:#66707d;--link:#5b44d6;
+  --shadow-lg:0 18px 40px rgba(16,24,21,.14);
+  color-scheme:light;
+}
+:root[data-theme="oled"]{
+  --bg:#000000;--surface:#0b0c0f;--surface-2:#111419;
+  --border:#262b33;--border-strong:#353b46;
+  --text:#f2f1ed;--muted:#989ea8;--link:#b7a9ff;
+}
+:root[data-theme="paper"]{
+  --bg:#f5f6f8;--surface:#ffffff;--surface-2:#f7f8fa;
+  --border:#d9dde4;--border-strong:#c4cbd5;
+  --text:#171a1f;--muted:#66707d;--link:#5b44d6;
+  --shadow-lg:0 18px 40px rgba(42,33,24,.14);
+  color-scheme:light;
+}
+:root[data-font="atkinson"]{--font:"Atkinson Hyperlegible",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+:root[data-font="jetbrains"]{--font:"JetBrains Mono",ui-monospace,monospace;--mono:"JetBrains Mono",ui-monospace,monospace}
+:root[data-font="nunito"]{--font:"Nunito",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+:root[data-font="lora"]{--body-font:"Lora",Georgia,serif}
+:root[data-font="serif"]{--body-font:"Lora",Georgia,serif}
+/* Aether OS look: gradient headings and a purple focus ring. */
+.hero h1,.article h1,#agx h1,.agx-title{background:linear-gradient(90deg,var(--text) 20%,color-mix(in srgb,var(--accent) 45%,var(--text)) 60%,var(--accent2,var(--accent)));-webkit-background-clip:text;background-clip:text;color:transparent}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+:root[data-font="system"]{--font:system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+:root[data-measure="narrow"]{--reading:640px;--post-lh:1.8}
+:root[data-measure="standard"]{--reading:740px;--post-lh:1.9}
+:root[data-measure="wide"]{--reading:880px;--post-lh:1.75}
+
+/* ---------- 2. Base ---------- */
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:90px;font-size:calc(100% * var(--reader-scale,1));-webkit-text-size-adjust:100%}
+body{margin:0;font:400 .97rem/1.65 var(--font);color:var(--text);background:var(--bg);-webkit-font-smoothing:antialiased;min-height:100vh}
+a{color:var(--link);text-decoration:none;transition:color .15s}
+a:hover{color:var(--accent)}
+img{max-width:100%;height:auto;display:block}
+button{font:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 32px}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+h1,h2,h3{text-wrap:balance}
+
+/* ---------- 3. Backgrounds (fixed layers behind content) ---------- */
+body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none}
+body::after{content:"";position:fixed;inset:-25%;z-index:-1;pointer-events:none;opacity:0;
+  background:
+    radial-gradient(closest-side at 30% 40%,color-mix(in srgb,var(--accent) 22%,transparent),transparent),
+    radial-gradient(closest-side at 72% 62%,color-mix(in srgb,var(--link) 20%,transparent),transparent)}
+[data-bg="grid"] body::before{background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:44px 44px}
+[data-bg="dots"] body::before{background-image:radial-gradient(var(--grid-strong) 1px,transparent 1.3px);background-size:22px 22px}
+[data-bg="diagonal"] body::before{background-image:repeating-linear-gradient(45deg,var(--grid) 0 1px,transparent 1px 16px)}
+[data-bg="noise"] body::before{opacity:1;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .08 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+[data-bg="aurora"] body::before{background:linear-gradient(160deg,var(--bg),var(--surface-2))}
+[data-bg="aurora"] body::after{opacity:1}
+[data-bg="solid"] body::before{background:none}
+
+/* ---------- 4. Ambient motion (off by default) ---------- */
+[data-motion="subtle"][data-bg="aurora"] body::after{animation:as-drift 46s ease-in-out infinite alternate}
+[data-motion="full"][data-bg="aurora"] body::after{animation:as-drift 20s ease-in-out infinite alternate}
+[data-motion="full"][data-bg="dots"] body::before{animation:as-dots 24s linear infinite}
+[data-motion="subtle"] .hero::before,[data-motion="full"] .hero::before{opacity:.7;animation:as-sweep 9s ease-in-out infinite}
+[data-motion="subtle"] .hero-glow,[data-motion="full"] .hero-glow{opacity:1}
+[data-motion="full"] .art-glow{animation:as-pulse 5s ease-in-out infinite}
+@keyframes as-drift{from{transform:translate3d(-3%,-2%,0) scale(1)}to{transform:translate3d(4%,3%,0) scale(1.08)}}
+@keyframes as-dots{to{background-position:220px 220px}}
+@keyframes as-sweep{0%{transform:translateX(-100%)}60%,100%{transform:translateX(420%)}}
+@keyframes as-pulse{50%{opacity:.3}}
+html.is-hidden body::before,html.is-hidden body::after,html.is-hidden .hero::before,html.is-hidden .art-glow{animation-play-state:paused!important}
+@media (prefers-reduced-motion:reduce){
+  body::before,body::after,.hero::before,.art-glow{animation:none!important}
+  .hero-glow{display:none}
+}
+
+/* ---------- 5. Header ---------- */
+.top{position:sticky;top:0;z-index:50;backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);background:color-mix(in srgb,var(--bg) 90%,transparent);border-bottom:1px solid var(--border)}
+.top .wrap{display:flex;align-items:center;gap:16px;height:66px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0;color:var(--text);font-weight:800;letter-spacing:-.02em;font-size:1.02rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.brand:hover{color:var(--text)}
+.brand-mark{width:32px;height:32px;flex:0 0 32px;border-radius:10px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font:800 .7rem var(--mono);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 12%,transparent)}
+.main-nav{flex:1 1 auto;display:flex;justify-content:center;min-width:0}
+.top-start{display:flex;align-items:center;gap:16px;min-width:0}
+.top-end{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0}
+@media (min-width:961px){
+  .top .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px}
+  .main-nav{justify-content:center}
+}
+.main-nav ul{display:flex;flex-wrap:nowrap;gap:4px;list-style:none;margin:0;padding:0}
+.main-nav a{display:block;white-space:nowrap;color:var(--muted);font-size:.9rem;font-weight:500;padding:9px 13px;border-radius:9px;transition:background .18s,color .18s}
+.main-nav{flex:1 1 auto;display:flex;justify-content:center;min-width:0}
+.top-start{display:flex;align-items:center;gap:16px;min-width:0}
+.top-end{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0}
+@media (min-width:961px){
+  .top .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px}
+  .main-nav{justify-content:center}
+}
+.main-nav ul{display:flex;flex-wrap:nowrap;gap:4px;list-style:none;margin:0;padding:0}
+.main-nav a{display:block;white-space:nowrap;color:var(--muted);font-size:.9rem;font-weight:500;padding:9px 13px;border-radius:9px;transition:background .18s,color .18s}
+.main-nav a:hover,.main-nav a[aria-current="page"]{color:var(--text);background:var(--surface-2)}
+.icon-btn{width:36px;height:36px;flex:0 0 auto;border:1px solid var(--border);background:transparent;color:var(--muted);border-radius:9px;cursor:pointer;display:grid;place-items:center;font-size:15px;transition:color .15s,border-color .15s}
+.icon-btn:hover{color:var(--text);border-color:var(--border-strong)}
+.nav-toggle{display:none}
+
+/* ---------- 6. Header tools, XP pill, footer tools + settings panel ---------- */
+.top-tools{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.top .tool-btn{min-height:34px;padding:4px 11px;font-size:.78rem;white-space:nowrap}
+.xp-pill{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;min-height:32px;padding:4px 12px;border:1px solid var(--border-strong);border-radius:999px;background:var(--surface);color:var(--muted);font:600 .76rem var(--mono);white-space:nowrap}
+.xp-pill b{color:var(--text);font-weight:600}
+.xp-pill .sep{opacity:.5}
+.footer-tools{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;width:100%;padding-bottom:20px;margin-bottom:4px;border-bottom:1px solid var(--border)}
+/* ---------- 6. Header tools, XP pill, footer tools + settings panel ---------- */
+.top-tools{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.top .tool-btn{min-height:34px;padding:4px 11px;font-size:.78rem;white-space:nowrap}
+.xp-pill{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;min-height:32px;padding:4px 12px;border:1px solid var(--border-strong);border-radius:999px;background:var(--surface);color:var(--muted);font:600 .76rem var(--mono);white-space:nowrap}
+.xp-pill b{color:var(--text);font-weight:600}
+.xp-pill .sep{opacity:.5}
+.footer-tools{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;width:100%;padding-bottom:20px;margin-bottom:4px;border-bottom:1px solid var(--border)}
+.site-follow{display:flex;align-items:center;gap:10px;padding-left:16px;border-left:1px solid var(--border);font-size:.8rem;color:var(--muted)}
+.site-follow a{color:var(--text);font-weight:600}
+.site-follow a:hover{color:var(--accent)}
+
+.settings{position:fixed;top:82px;right:max(16px,calc((100vw - var(--max)) / 2 + 24px));z-index:80;width:min(360px,calc(100vw - 32px));max-height:calc(100vh - 140px);overflow:auto;padding:18px 18px 16px;border:1px solid var(--border-strong);border-radius:16px;background:var(--surface);box-shadow:var(--shadow-lg)}
+.settings{position:fixed;top:82px;right:max(16px,calc((100vw - var(--max)) / 2 + 24px));z-index:80;width:min(360px,calc(100vw - 32px));max-height:calc(100vh - 140px);overflow:auto;padding:18px 18px 16px;border:1px solid var(--border-strong);border-radius:16px;background:var(--surface);box-shadow:var(--shadow-lg)}
+.settings-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 4px;font-weight:700}
+.opt{border:0;padding:0;margin:16px 0 0;min-width:0}
+.opt legend{font:600 .68rem var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;padding:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{appearance:none;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:5px 11px;border:1px solid var(--border-strong);border-radius:999px;background:var(--bg);color:var(--text);font:600 .8rem var(--font);cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.swatch{width:12px;height:12px;border-radius:50%;background:var(--sw);box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.chip-color{position:relative}
+.chip-color input{width:24px;height:24px;padding:0;border:0;background:none;cursor:pointer}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper output{min-width:52px;text-align:center;font:600 .85rem var(--mono)}
+.note{font-size:.76rem;color:var(--muted);margin:8px 0 0}
+.settings-foot{display:flex;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+.settings-foot .chip{flex:1;justify-content:center}
+
+/* ---------- 7. Hero (homepage) ---------- */
+.hero{display:grid;grid-template-columns:1.02fr .98fr;align-items:center;gap:26px;position:relative;isolation:isolate;min-height:272px;padding:34px 36px;margin:28px 0 20px;border:1px solid var(--border-strong);border-radius:var(--radius);overflow:hidden;background:radial-gradient(ellipse at 78% 50%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 48%),linear-gradient(120deg,var(--surface),var(--bg))}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;opacity:.5;pointer-events:none;background:repeating-linear-gradient(145deg,transparent 0 40px,color-mix(in srgb,var(--accent) 8%,transparent) 41px,transparent 42px 78px)}
+.hero::before{content:"";position:absolute;top:0;bottom:0;left:0;width:30%;z-index:1;pointer-events:none;opacity:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 16%,transparent),transparent)}
+.hero-glow{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(circle 240px at var(--mx,70%) var(--my,50%),color-mix(in srgb,var(--accent) 18%,transparent),transparent 70%)}
+.hero-copy{position:relative;z-index:2}
+.kicker{display:inline-flex;align-items:center;gap:8px;font:600 .72rem var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--accent);margin:0 0 14px}
+.kicker:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent)}
+.hero h1{font-size:clamp(2rem,3.2vw,2.85rem);line-height:1.04;letter-spacing:-.045em;font-weight:800;margin:0 0 14px;max-width:15ch}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero .lede{font-size:.98rem;line-height:1.55;color:var(--muted);max-width:47ch;margin:0 0 18px}
+.hero-topics ul{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
+.hero-topics a{display:inline-flex;padding:7px 13px;border:1px solid var(--border-strong);border-radius:999px;font-size:.85rem;font-weight:500;color:var(--text);background:var(--surface);transition:transform .18s,border-color .18s,color .18s}
+.hero-topics a:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-2px)}
+.hero-art{height:220px;position:relative;min-width:0;z-index:1}
+.art-glow{position:absolute;width:68%;height:65%;left:17%;top:18%;background:var(--accent);filter:blur(45px);opacity:.13;border-radius:50%}
+.art-laptop{position:absolute;width:53%;height:66%;left:32%;top:20%;transform:rotate(-8deg) skewY(1deg);filter:drop-shadow(0 18px 16px rgba(0,0,0,.5))}
+.laptop-screen{position:absolute;inset:0 0 13% 0;border:3px solid color-mix(in srgb,var(--accent) 55%,#000);border-radius:8px;background:linear-gradient(145deg,var(--surface-2),var(--bg) 75%);padding:15px 12px;overflow:hidden}
+.laptop-screen b,.laptop-screen i{display:block;height:3px;margin:8px 0;border-radius:3px;background:var(--accent);opacity:.7}
+.laptop-screen i:nth-of-type(2){width:83%;margin-left:8%}
+.laptop-screen i:nth-of-type(3){width:72%;margin-left:15%}
+.laptop-screen i:nth-of-type(4){width:90%;margin-left:3%}
+.laptop-screen span{position:absolute;right:12%;bottom:17%;width:25%;height:24%;border:1px solid var(--accent);border-radius:4px}
+.laptop-base{position:absolute;left:-8%;right:-8%;bottom:0;height:16%;background:linear-gradient(180deg,var(--surface-2),var(--border-strong));clip-path:polygon(8% 0,92% 0,100% 100%,0 100%);border-radius:0 0 9px 9px}
+.art-server{position:absolute;left:12%;top:38%;width:22%;height:43%;transform:skewY(-8deg);border:1px solid var(--border-strong);border-radius:8px;background:linear-gradient(135deg,var(--surface-2),var(--surface));padding:17px 10px}
+.art-server i{display:block;height:4px;margin:9px 0;background:var(--accent);border-radius:3px;opacity:.8}
+.art-server span{position:absolute;right:9px;bottom:10px;width:9px;height:9px;border-radius:50%;background:var(--accent)}
+.art-chip{position:absolute;z-index:2;display:grid;place-items:center;width:50px;height:48px;border:1px solid var(--accent);border-radius:9px;background:var(--surface);color:var(--accent);font:700 1.1rem var(--mono)}
+.chip-ai{left:40%;top:5%}
+.chip-code{right:7%;top:12%;font-size:1rem}
+.art-cloud{position:absolute;right:7%;bottom:7%;font-size:2rem;color:var(--accent);opacity:.8}
+
+/* ---------- 8. Search, section heads, tags, meta ---------- */
+.search{position:relative;margin:0 0 20px;max-width:100%}
+.search input{width:100%;height:50px;padding:0 44px 0 16px;border:1px solid var(--border-strong);border-radius:999px;background:var(--surface);color:var(--text);font:inherit;font-size:.95rem;outline:none;transition:border-color .15s,box-shadow .15s}
+.search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.search kbd{position:absolute;right:14px;top:50%;transform:translateY(-50%);font:500 .72rem var(--mono);color:var(--muted);border:1px solid var(--border-strong);border-radius:6px;padding:2px 6px;pointer-events:none}
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:0 0 12px;padding:0 0 12px;border-bottom:1px solid var(--border)}
+.sec-head h2{margin:0;font-size:1.2rem;font-weight:700;letter-spacing:-.02em}
+.view-all{display:inline-flex;gap:7px;color:var(--muted);font-size:.84rem;font-weight:600}
+.view-all:hover{color:var(--accent)}
+.view-all span{transition:transform .18s}
+.view-all:hover span{transform:translateX(3px)}
+.tag{align-self:flex-start;max-width:100%;overflow-wrap:anywhere;font:500 .7rem var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--accent);padding:5px 9px;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:6px}
+.meta{font-size:.82rem;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.meta-note{font-size:.9rem;color:var(--muted);margin:0 0 16px}
+
+/* ---------- 9. Story lists (homepage grid, archive rows) ---------- */
+.grid{display:flex;flex-direction:column;gap:14px;margin:0;padding:0;list-style:none}
+.card{display:grid;grid-template-columns:minmax(180px,34%) minmax(0,1fr);min-height:164px;border:1px solid color-mix(in srgb,var(--border) 70%,transparent);border-radius:14px;background:var(--surface);box-shadow:var(--shadow-sm);overflow:hidden;transition:transform .22s,border-color .22s,box-shadow .22s;min-width:0}
+.card-img{display:block;position:relative;min-height:150px;height:100%;overflow:hidden;background:radial-gradient(circle at 80% 15%,color-mix(in srgb,var(--accent) 18%,transparent),transparent 40%),linear-gradient(135deg,var(--surface-2),var(--bg))}
+.card-img img{width:100%;height:100%;object-fit:cover;transition:transform .45s cubic-bezier(.2,.7,.2,1)}
+.card-body{padding:17px 20px;display:flex;flex-direction:column;gap:8px;flex:1;min-width:0}
+.card h2{margin:0;font-size:1.17rem;line-height:1.3;letter-spacing:-.025em;overflow-wrap:anywhere}
+.card h2 a{color:var(--text)}
+.card h2 a:hover{color:var(--accent)}
+.card p{margin:0;color:var(--muted);font-size:.9rem;line-height:1.65;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .meta{margin-top:auto;padding-top:4px}
+.card:hover,.feature:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:var(--shadow-lg)}
+.card:hover .card-img img,.feature:hover .feature-img img{transform:scale(1.025)}
+/* Posts without a featured image: drop the image column so no empty box is drawn */
+.card.no-img,.feature.no-img{grid-template-columns:minmax(0,1fr)!important;min-height:0}
+.card.no-img .card-img,.feature.no-img .feature-img{display:none!important}
+.card.no-img .card-body{padding:20px 22px}
+.feature.no-img .feature-body{padding:clamp(22px,3vw,40px)}
+
+/* Homepage grid: featured hero card + 3-column grid of remaining posts */
+.home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin:0;padding:0;list-style:none}
+.home-grid>.feature{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:stretch;min-width:0;border:1px solid color-mix(in srgb,var(--border) 70%,transparent);border-radius:18px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow-sm);transition:transform .22s,border-color .22s,box-shadow .22s}
+.feature-img{display:block;position:relative;min-width:0;aspect-ratio:16/9;overflow:hidden;background:var(--surface-2)}
+.feature-img img{width:100%;height:100%;object-fit:cover;transition:transform .35s ease}
+.feature-body{min-width:0;padding:clamp(22px,3vw,42px);display:flex;flex-direction:column;justify-content:center;gap:14px}
+.feature h2{margin:0;font-size:clamp(1.4rem,2.4vw,2.2rem);line-height:1.16;letter-spacing:-.04em;overflow-wrap:anywhere}
+.feature h2 a{color:var(--text)}
+.feature h2 a:hover{color:var(--accent)}
+.feature p{margin:0;color:var(--muted);font-size:.94rem;line-height:1.7;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.home-grid>.card{display:flex;flex-direction:column;min-height:0;border-radius:var(--radius)}
+.home-grid>.card .card-img{aspect-ratio:16/9;min-height:0;height:auto;flex:0 0 auto}
+.home-grid>.card .card-body{padding:20px;gap:12px}
+.home-grid>.card h2{font-size:1.06rem;line-height:1.4}
+.home-grid>.card p{font-size:.9rem;line-height:1.65}
+/* Read-time badge on grid cards */
+.card .read-time,.feature .read-time{font:500 .72rem var(--mono);color:var(--muted);background:var(--surface-2);padding:3px 8px;border-radius:999px;display:inline-flex;align-items:center;gap:4px}
+
+/* ---------- 9b. Pagination ---------- */
+.blog-pager{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin:48px 0 0}
+.blog-pager a,.blog-pager span{display:inline-flex;align-items:center;justify-content:center;min-height:42px;min-width:42px;padding:8px 14px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);color:var(--text);font-size:.88rem;font-weight:600;transition:transform .18s,border-color .18s,color .18s,background .18s}
+.blog-pager a:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-2px)}
+.blog-pager .pager-current{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.blog-pager .pager-dots{border:0;background:transparent;color:var(--muted);min-width:auto;padding:8px 4px}
+.blog-pager .blog-pager-older-link{margin-left:auto}
+.blog-pager .blog-pager-newer-link{margin-right:auto}
+
+/* ---------- 10. Article ---------- */
+.article{width:100%;max-width:var(--reading);margin:0 auto}
+.crumbs{font:500 .78rem var(--mono);color:var(--muted);margin:48px 0 18px}
+.crumbs a{color:var(--muted)}
+.crumbs a:hover{color:var(--accent)}
+.article h1{margin:0 0 18px;font-size:clamp(2.1rem,5vw,3.5rem);line-height:1.05;letter-spacing:-.06em;font-weight:800;overflow-wrap:anywhere}
+.article-meta{display:flex;flex-wrap:wrap;gap:8px 12px;color:var(--muted);font-size:.86rem;line-height:1.6;padding-bottom:22px;margin-bottom:24px;border-bottom:1px solid var(--border)}
+.toolbar{position:sticky;top:66px;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 28px;padding:8px 0;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid color-mix(in srgb,var(--border) 70%,transparent)}
+.tool-group{display:inline-flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--border-strong);border-radius:999px;background:var(--surface)}
+.tool-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:4px 12px;border:1px solid var(--border-strong);border-radius:999px;background:transparent;color:var(--text);font:600 .8rem var(--font);cursor:pointer;transition:color .15s,border-color .15s,background .15s}
+.tool-btn:hover{color:var(--accent);border-color:var(--accent)}
+.tool-btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.tool-group .tool-btn{border:0}
+
+.share{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 28px}
+.share-label{font:600 .72rem var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-right:4px}
+.share a,.share button{appearance:none;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:5px 11px;border:1px solid var(--border-strong);border-radius:999px;background:var(--surface);color:var(--text);font:600 .78rem var(--font);cursor:pointer;text-decoration:none;transition:border-color .15s,color .15s}
+.share a:hover,.share button:hover{border-color:var(--accent);color:var(--accent)}
+.site-share{margin:0;flex:1;min-width:260px}
+.site-share a,.site-share button{background:transparent}
+.share a.ic,.share button.ic{width:36px;height:36px;min-height:36px;padding:0;border-radius:50%}
+.share a.ic svg,.share button.ic svg{width:16px;height:16px;display:block;pointer-events:none}
+.share-bottom{margin:40px 0 0;padding-top:24px;border-top:1px solid var(--border)}
+
+.post-body{font-family:var(--body-font);font-size:1.08rem;line-height:var(--post-lh);overflow-wrap:anywhere;min-width:0}
+.post-body p,.post-body ul,.post-body ol{margin:0 0 1.2em}
+.post-body li{margin:.35em 0}
+.post-body h2{margin:2.2em 0 .6em;padding-bottom:10px;border-bottom:1px solid var(--border);font-size:clamp(1.5rem,3vw,2rem);line-height:1.15;letter-spacing:-.045em;scroll-margin-top:100px}
+.post-body h3{margin:1.7em 0 .5em;font-size:1.25rem;letter-spacing:-.02em;scroll-margin-top:100px}
+.post-body a{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.post-body :not(pre)>code{padding:.12em .38em;border:1px solid var(--border);border-radius:5px;background:var(--surface-2);font:.87em var(--mono)}
+.post-body pre{position:relative;max-width:100%;overflow:auto;margin:1.6em 0;padding:22px 18px;border:1px solid var(--border);border-radius:14px;background:#06100e;color:#e4f2eb;font:400 .84rem/1.7 var(--mono);tab-size:2}
+.post-body pre code{padding:0;background:none;border:0;font:inherit;white-space:pre}
+.copy-code{position:absolute;top:9px;right:9px;padding:5px 10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface-2);color:var(--text);font:600 .72rem var(--font);cursor:pointer}
+.copy-code:hover{border-color:var(--accent);color:var(--accent)}
+.post-body blockquote{margin:1.5em 0;padding:16px 20px;border-left:3px solid var(--accent);background:var(--surface);border-radius:0 12px 12px 0}
+.post-body img{margin:1.5em auto;border-radius:12px;cursor:zoom-in}
+.post-body table{display:block;width:100%;overflow-x:auto;border-collapse:collapse;margin:1.5em 0;font-size:.9rem}
+.post-body th,.post-body td{padding:10px 12px;border:1px solid var(--border);text-align:left;vertical-align:top}
+.post-body th{background:var(--surface-2)}
+.post-body iframe,.post-body video,.post-body embed{max-width:100%}
+
+.article-toc{margin:0 0 30px;padding:18px 20px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.article-toc summary{cursor:pointer;font-weight:700}
+.article-toc ol{margin:10px 0 0;padding-left:20px}
+.article-toc li{padding:3px 0;font-size:.9rem}
+.article-toc a{color:var(--text);overflow-wrap:anywhere}
+.article-toc a.is-active{color:var(--accent)}
+.post-labels{display:flex;flex-wrap:wrap;gap:8px;margin:44px 0 0;padding-top:24px;border-top:1px solid var(--border)}
+.post-labels a{padding:6px 11px;border:1px solid var(--border-strong);border-radius:999px;font-size:.78rem;color:var(--text);background:var(--surface);transition:border-color .15s,color .15s}
+.post-labels a:hover{border-color:var(--accent);color:var(--accent)}
+.author-box{margin:40px 0 0;padding:20px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.post-nav{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:36px 0 0}
+.post-nav a{display:flex;flex-direction:column;gap:4px;padding:18px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);transition:transform .18s,border-color .18s}
+.post-nav a:hover{border-color:var(--accent);transform:translateY(-2px)}
+.post-nav a span{color:var(--muted);font:500 .72rem var(--mono);text-transform:uppercase}
+.post-nav-next{text-align:right}
+
+/* ---------- 11. Comments ---------- */
+.comments{margin-top:56px;padding-top:30px;border-top:1px solid var(--border)}
+.comments-title{margin:0 0 18px;font-size:1.25rem}
+.comment-block{padding:14px 0;border-bottom:1px solid var(--border)}
+.comment-author{font-weight:700;font-size:.92rem;margin-bottom:4px}
+.comment-body{font-size:.93rem}
+.comment-timestamp{color:var(--muted);font-size:.78rem}
+.avatar-image-container{float:left;overflow:hidden;width:34px;height:34px;margin:0 12px 0 0;border-radius:50%}
+.avatar-image-container img{width:34px;height:34px}
+#comment-editor{width:100%;min-height:120px;border:0}
+
+/* ---------- 12. Layout + sidebar ---------- */
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:clamp(28px,4.5vw,64px);align-items:start;padding:40px 0 80px}
+#main-col{min-width:0}
+.sidebar{position:sticky;top:90px;min-width:0}
+.sidebar .widget{margin:0 0 20px;padding:20px;background:linear-gradient(145deg,var(--surface),color-mix(in srgb,var(--surface) 86%,var(--accent)));border:1px solid color-mix(in srgb,var(--border) 70%,transparent);border-radius:14px;box-shadow:var(--shadow-sm)}
+.sidebar .widget{margin:0 0 20px;padding:20px;background:linear-gradient(145deg,var(--surface),color-mix(in srgb,var(--surface) 86%,var(--accent)));border:1px solid color-mix(in srgb,var(--border) 70%,transparent);border-radius:14px;box-shadow:var(--shadow-sm)}
+.sidebar h2.title{margin:0 0 14px;font:700 .95rem var(--font);letter-spacing:-.02em;color:var(--text)}
+.sidebar ul{list-style:none;margin:0;padding:0}
+.sidebar li{padding:9px 0;border-bottom:1px solid var(--border);font-size:.9rem}
+.sidebar li:last-child{border-bottom:0}
+.sidebar li a{display:inline-block;transition:transform .15s,color .15s}
+.sidebar li a:hover{transform:translateX(3px)}
+.label-count,.post-count{margin-left:4px;color:var(--muted);font-size:.8em}
+.pop-item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border)}
+.pop-item:last-child{border-bottom:0}
+.pop-thumb{flex:0 0 60px;width:60px;height:60px;border-radius:7px;object-fit:cover;background:var(--surface-2)}
+.pop-title{margin:0;font-size:.9rem;font-weight:600;line-height:1.35}
+.pop-title a{color:var(--text)}
+.pop-date{font-size:.75rem;color:var(--muted)}
+.sidebar .search-form{display:flex;flex-direction:column;gap:8px}
+.sidebar .search-form input{height:42px;padding:0 12px;border:1px solid var(--border-strong);border-radius:999px;background:var(--bg);color:var(--text);font:inherit}
+.sidebar .search-form button{height:42px;border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:700;cursor:pointer}
+.follow-card p{margin:0 0 12px;color:var(--muted);font-size:.9rem}
+.follow-card a.btn{display:inline-flex;padding:9px 14px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:.86rem}
+
+/* Focus mode hides the sidebar and widens the column */
+html.focus-mode .sidebar{display:none}
+html.focus-mode .layout{grid-template-columns:minmax(0,1fr)}
+html.focus-mode .hero,html.focus-mode .sec-head,html.focus-mode .site-follow,html.focus-mode .quest-hub{display:none}
+
+/* Homepage: the sidebar moves to the footer, so the story grid takes the full width */
+body.homepage .sidebar{display:none!important}
+body.homepage .layout{grid-template-columns:minmax(0,1fr)!important}
+
+/* ---------- 13. Utilities ---------- */
+.reading-progress{position:fixed;top:0;left:0;right:0;height:2px;z-index:60;pointer-events:none}
+.reading-progress span{display:block;width:0;height:100%;background:var(--accent);transition:width .08s linear}
+.to-top{position:fixed;right:22px;bottom:22px;width:42px;height:42px;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);cursor:pointer;opacity:0;pointer-events:none;transition:opacity .2s;font-size:16px;box-shadow:var(--shadow-sm);z-index:45}
+.to-top.show{opacity:1;pointer-events:auto}
+.to-top:hover{border-color:var(--accent);color:var(--accent)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);max-width:calc(100vw - 32px);padding:11px 16px;border-radius:12px;background:var(--surface);border:1px solid var(--border-strong);color:var(--text);font-size:.88rem;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:90}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.lightbox{border:0;padding:0;background:transparent;max-width:min(96vw,1200px)}
+.lightbox::backdrop{background:rgba(0,0,0,.85)}
+.lightbox img{max-height:90vh;width:auto;margin:0 auto;border-radius:12px;cursor:zoom-out}
+
+footer{border-top:1px solid var(--border);padding:40px 0 56px;color:var(--muted);font-size:.88rem;margin-top:16px}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:20px}
+footer ul{display:flex;gap:18px;flex-wrap:wrap;list-style:none;margin:0;padding:0}
+footer a{color:var(--muted)}
+footer a:hover{color:var(--accent)}
+footer .title{display:none}
+/* Footer: share and follow row, then a compact row with Categories and Archive */
+#footer{display:flex;flex-wrap:wrap;gap:20px 40px;width:100%;align-items:flex-start}
+#footer .widget{margin:0;min-width:0}
+#Label1,#BlogArchive1{flex:1 1 230px;max-width:360px}
+#Label1 h2.title,#BlogArchive1 h2.title{display:block;margin:0 0 10px;font:600 .68rem var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+#Label1 .widget-content > ul{display:flex;flex-wrap:wrap;gap:6px 14px}
+#Label1 li{border:0;padding:0}
+#BlogArchive1 .widget-content{max-height:220px;overflow:auto}
+#BlogArchive1 ul ul{display:block}
+
+/* ---------- Quest hub (homepage, under the hero) ---------- */
+.quest-hub{margin:0 0 32px}
+.quest-hub-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;margin:0 0 14px}
+.quest-hub-head h2{margin:0;font-size:1.25rem;letter-spacing:-.02em}
+.quest-hub-head p{margin:0;color:var(--muted);font-size:.9rem}
+.quest-hub-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0;padding:0;list-style:none}
+.quest-card{display:flex;flex-direction:column;gap:12px;min-width:0;padding:20px;border:1px solid color-mix(in srgb,var(--border) 70%,transparent);border-radius:var(--radius);background:linear-gradient(145deg,var(--surface),color-mix(in srgb,var(--surface) 86%,var(--accent)));box-shadow:var(--shadow-sm);transition:transform .22s,border-color .22s,box-shadow .22s}
+.quest-card:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:var(--shadow-lg)}
+.quest-card .quest-kicker{font:600 .68rem var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.quest-card h3{margin:0;font-size:1.08rem;line-height:1.3;letter-spacing:-.02em;overflow-wrap:anywhere}
+.quest-card h3 a{color:var(--text)}
+.quest-card h3 a:hover{color:var(--accent)}
+.quest-card p{margin:0;color:var(--muted);font-size:.88rem;line-height:1.6}
+.quest-stats{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:auto;font-size:.8rem;color:var(--muted)}
+.quest-stats b{color:var(--text);font:600 .8rem var(--mono)}
+.quest-bar{height:6px;background:var(--surface-2);border-radius:999px;overflow:hidden}
+.quest-bar span{display:block;height:100%;width:0;background:var(--accent);transition:width .4s ease}
+.quest-go{align-self:flex-start;display:inline-flex;align-items:center;min-height:34px;padding:6px 14px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:.84rem}
+.quest-go:hover{color:var(--accent-ink)}
+
+/* ---------- 14. Responsive ---------- */
+@media(max-width:1180px){
+  .main-nav a{padding:9px 9px;font-size:.86rem}
+  .top .wrap{gap:12px}
+}
+@media(max-width:1000px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .sidebar{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .sidebar .widget{margin:0}
+}
+@media(max-width:960px){
+  .home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .home-grid>.feature{grid-template-columns:minmax(0,1fr)}
+  .quest-hub-grid{grid-template-columns:minmax(0,1fr)}
+  .main-nav{display:none}
+  .nav-toggle{display:grid;margin-left:auto}
+  .top.nav-open .main-nav{display:block;position:absolute;left:0;right:0;top:66px;background:var(--bg);border-bottom:1px solid var(--border);padding:12px 24px}
+  .top.nav-open .main-nav ul{flex-direction:column;align-items:stretch}
+}
+@media(max-width:760px){
+  .hero{grid-template-columns:1fr;padding:22px 20px;gap:4px;margin:16px 0;min-height:0}
+  .hero-art{height:150px;max-width:440px;width:100%;margin:0 auto}
+  .hero h1{font-size:clamp(2rem,8vw,2.6rem)}
+  .home-grid{grid-template-columns:minmax(0,1fr);gap:16px}
+  .home-grid>.feature{grid-column:1}
+  .card,.feature{grid-template-columns:1fr}
+  .card-img{min-height:0;aspect-ratio:16/9}
+  .feature-body,.card-body{padding:20px}
+  .post-nav{grid-template-columns:1fr}
+  .post-nav-next{text-align:left}
+  .site-share{min-width:0;flex-basis:100%}
+  .site-follow{margin-left:auto;border-left:0;padding-left:0}
+  .settings{right:16px;top:74px}
+  #focus-toggle{display:none}
+  .quest-card{padding:16px}
+  .blog-pager{gap:6px}
+  .blog-pager a,.blog-pager span{min-height:38px;min-width:38px;padding:6px 10px;font-size:.82rem;border-radius:10px}
+}
+@media(max-width:620px){
+  .wrap{padding-left:14px;padding-right:14px}
+  .top .wrap{height:58px}
+  .top.nav-open .main-nav{top:58px;padding:8px 14px}
+  .toolbar{top:58px;gap:6px}
+  .tool-btn{min-height:34px;padding:4px 9px;font-size:.76rem}
+  .post-body{font-size:1rem}
+  .post-body pre{padding:38px 13px 16px;font-size:.78rem}
+  .copy-code{top:7px;right:7px}
+  .article-toc{padding:15px}
+  .share a,.share button{padding:6px 10px}
+  .to-top{right:12px;bottom:12px;width:40px;height:40px}
+  .sidebar{grid-template-columns:minmax(0,1fr)}
+  .xp-pill{display:none}
+  .settings{top:68px}
+  .hero{padding:16px 14px}
+  .hero-art{height:86px}
+  .blog-pager a,.blog-pager span{min-height:36px;min-width:36px;padding:5px 8px;font-size:.78rem}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .card:hover,.feature:hover,.quest-card:hover{transform:none}
+}
+
+/* ---------- AstralSurge responsive enhancement patch (review build) ---------- */
+/* Keep desktop geometry intact; compact dense widgets only at mobile widths. */
+@media (max-width:760px){
+  .wrap{padding-inline:16px}
+  .top .wrap{gap:10px}
+  .brand{font-size:.96rem;gap:9px}
+  .brand-mark{width:30px;height:30px;flex-basis:30px}
+  .hero{padding:18px 16px;margin:12px 0 14px;gap:8px}
+  .hero-art{height:112px}
+  .search{margin-bottom:14px}
+  .search input{height:46px}
+  .sidebar{gap:10px}
+  .sidebar .widget{padding:14px;margin:0}
+  .sidebar h2.title{margin-bottom:8px}
+  .sidebar li{padding:7px 0;font-size:.88rem;line-height:1.4}
+  .post-body{overflow-wrap:anywhere}
+  .post-body pre{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+  .post-body table{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+  .post-nav a{padding:13px}
+  .related-posts{margin-top:26px}
+}
+@media (max-width:620px){
+  .wrap{padding-inline:14px}
+  .top .wrap{height:58px}
+  .top.nav-open .main-nav{top:58px;padding:8px 14px}
+  .toolbar{top:58px}
+  .hero{padding:16px 14px}
+  .hero-art{height:86px}
+  /* The two densest lists become two columns to reduce scroll length. */
+  #Label1 .widget-content > ul,
+  #BlogArchive1 .widget-content > ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;align-items:start}
+  #Label1 .widget-content > ul > li,
+  #BlogArchive1 .widget-content > ul > li{min-width:0;overflow-wrap:anywhere}
+  #Label1 .label-name{display:flex;align-items:baseline;justify-content:space-between;gap:5px;width:100%}
+  #Label1 .label-count{flex:0 0 auto;font-size:.78em}
+  .to-top{right:12px;bottom:12px;width:40px;height:40px}
+  .toast{bottom:12px}
+  .related-posts-grid{grid-template-columns:minmax(0,1fr)}
+}
+/* Embedded media and long unbroken strings must never widen the viewport. */
+.post-body,.post-body > *{min-width:0;max-width:100%}
+.post-body pre,.post-body pre code{max-width:100%}
+.post-body img,.post-body video,.post-body iframe,.post-body embed{max-width:100%}
+.post-body pre code{display:block;overflow-x:auto}
+/* Strong keyboard focus and practical touch targets. */
+button,.tool-btn,.main-nav a,.hero-topics a,.post-labels a,.sidebar li a{touch-action:manipulation}
+.nav-toggle,.icon-btn,.tool-btn,.copy-code{min-height:40px}
+.sidebar li a{min-height:28px}
+@media (prefers-contrast:more){
+  :root,:root[data-theme="dark"],:root[data-theme="oled"]{--muted:#b5c2bc;--border-strong:#64756d}
+  a{ text-decoration-thickness: .08em; }
+}
+.related-posts{margin-top:34px;padding-top:20px;border-top:1px solid var(--border)}
+.related-posts h2{margin:0 0 12px;font-size:1.1rem}
+.related-posts-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.related-post-card{display:flex;flex-direction:column;gap:7px;min-width:0;padding:13px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text)}
+.related-post-card:hover{border-color:var(--accent)}
+.related-post-card time{color:var(--muted);font-size:.78rem}
+.related-posts-status{color:var(--muted);font-size:.88rem}
+/* Highlight.js styles are only activated if an article actually has code. */
+.post-body pre code.hljs{display:block;padding:0;background:transparent;color:inherit}
+/* ---------- Mobile sidebar cleanup (overrides the earlier 620px rules) ---------- */
+@media (max-width:620px){
+  .layout{padding-bottom:40px}
+  .sidebar{display:flex;flex-direction:column;gap:14px;padding-bottom:76px}
+  .sidebar .widget{margin:0;padding:16px;background:var(--surface);box-shadow:none;border-radius:14px}
+  .sidebar h2.title{margin:0 0 10px;font-size:.95rem}
+  .sidebar .widget-content > ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;row-gap:0;margin:0}
+  .sidebar .widget-content > ul > li{padding:8px 0;border-bottom:0;min-width:0;overflow-wrap:anywhere;font-size:.9rem}
+  .sidebar .label-count,.sidebar .post-count{margin-left:6px}
+  .pop-item{padding:10px 0}
+}
+/* Static pages (quest): the widget already shows the title, so hide the duplicate post heading */
+body.static_page .article h1{display:none}
+body.static_page .article .crumbs,body.static_page .article .article-meta,body.static_page .article .share-top{display:none!important}
+/* Quest page: no sidebar, full-width column, focus-style layout */
+body.static_page .sidebar{display:none!important}
+body.static_page .layout{grid-template-columns:minmax(0,1fr)!important}
+body.static_page .article{max-width:var(--max)!important}
+
+/* ==========================================================
+   UNIFIED QUEST UX & PERSISTENT HUD (#agx, #dbml, #sdq)
+   ========================================================== */
+
+/* Hide empty static-page chrome (post-nav & "0 Comments") on quest pages */
+body.static_page .article .post-nav,
+body.static_page .article .comments,
+body.static_page .article .post-labels,
+body.static_page .article .author-box {
+  display: none !important;
+}
+body.static_page .article .post-body:empty {
+  display: none;
+}
+
+/* 1. Shared Container & Typography */
+#agx, #dbml, #sdq {
+  font-family: var(--font);
+  color: var(--text);
+  line-height: 1.72;
+  max-width: var(--max);
+  margin: 16px auto 48px;
+  padding: 0;
+  font-size: 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#agx h1, #dbml h1, #sdq h1 {
+  font-size: clamp(1.75rem, 3.5vw, 2.35rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.14;
+  margin: 0 0 0.35em;
+  color: var(--text);
+}
+
+#agx .kicker, #dbml .kicker, #sdq .label {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  margin: 0 0 0.45em;
+  display: block;
+}
+
+#agx .lede, #dbml .lede {
+  color: var(--muted);
+  font-size: 1.02rem;
+  line-height: 1.62;
+  max-width: 72ch;
+  margin: 0;
+}
+
+/* 2. Persistent Top HUD (Shared by #agx, #dbml, and #sdq) */
+#agx .quest-hud,
+#dbml .quest-hud,
+#sdq .top {
+  position: static;
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 28px;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 0 20px;
+  margin: 0 0 18px;
+}
+
+#agx .quest-hud-copy,
+#dbml .quest-hud-copy {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+#agx .quest-stats,
+#dbml .quest-stats,
+#sdq .stats {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+#agx .quest-stat,
+#dbml .quest-stat,
+#sdq .stat {
+  min-width: 68px;
+}
+
+#agx .quest-stat-label,
+#dbml .quest-stat-label {
+  display: block;
+  font: 600 0.68rem var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+#agx .quest-stat b,
+#dbml .quest-stat b,
+#sdq .stat b {
+  display: block;
+  font: 700 1.25rem/1.2 var(--mono);
+  color: var(--text);
+  margin-top: 2px;
+}
+
+#agx .quest-stat-sub,
+#dbml .quest-stat-sub,
+#sdq .lvltitle {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+#agx .quest-xpbar,
+#dbml .quest-xpbar,
+#sdq .xpbar {
+  height: 6px;
+  width: 140px;
+  max-width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+#agx .quest-xpbar span,
+#dbml .quest-xpbar span,
+#sdq .xpbar span {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.35s ease;
+}
+
+/* 3. Sticky Responsive Tab Bar */
+#agx .agx-tabs,
+#dbml .agx-tabs,
+#sdq nav.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 -16px 18px;
+  padding: 6px 16px;
+  background: var(--surface);
+  border: 0;
+  border-bottom: 1px solid var(--border-strong);
+  border-radius: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+#agx .agx-tabs::-webkit-scrollbar,
+#dbml .agx-tabs::-webkit-scrollbar,
+#sdq nav.tabs::-webkit-scrollbar {
+  display: none;
+}
+
+#agx .agx-tabs button,
+#dbml .agx-tabs button,
+#sdq nav.tabs button[role="tab"] {
+  appearance: none;
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: 600 0.9rem var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  margin-bottom: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+#agx .agx-tabs button:hover,
+#dbml .agx-tabs button:hover,
+#sdq nav.tabs button[role="tab"]:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+#agx .agx-tabs button[aria-selected="true"],
+#dbml .agx-tabs button[aria-selected="true"],
+#sdq nav.tabs button[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-bottom: 0;
+}
+
+/* 4. Reader View & Quick-Jump Bar */
+#agx #agx-p-read,
+#dbml #agx-p-read {
+  max-width: 860px;
+  margin: 0 auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: clamp(20px, 4vw, 40px);
+  box-shadow: var(--shadow-sm);
+}
+
+#agx .agx-reader-bar,
+#dbml .agx-reader-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 16px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--border);
+}
+
+#agx .agx-ch-select,
+#dbml .agx-ch-select {
+  flex: 1 1 240px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
+  font: 600 0.88rem var(--font);
+  cursor: pointer;
+}
+
+#agx .agx-reader-nav,
+#dbml .agx-reader-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#agx #agx-reader h2,
+#dbml #agx-reader h2 {
+  font-size: clamp(1.35rem, 2.5vw, 1.7rem);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.75em;
+  padding: 0 0 0.55em;
+  border-top: 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+
+#agx #agx-reader h3,
+#dbml #agx-reader h3 {
+  font-size: 1.12rem;
+  font-weight: 700;
+  margin: 1.75em 0 0.45em;
+  color: var(--accent);
+}
+
+/* Tables inside Quests */
+#agx table,
+#dbml table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  margin: 1.25em 0;
+  display: table;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+#agx th, #agx td,
+#dbml th, #dbml td {
+  border-bottom: 1px solid var(--border);
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+
+#agx th, #dbml th {
+  background: var(--surface-2);
+  color: var(--muted);
+  font: 600 0.75rem var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* 5. Chapter Cards Grid (#agx, #dbml, #sdq) */
+#agx .agx-cols,
+#dbml .agx-cols,
+#sdq .chgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+
+#agx .agx-cols-wide,
+#dbml .agx-cols-wide {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+}
+
+#agx button.agx-card,
+#dbml button.agx-card,
+#sdq .chtile {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 132px;
+  padding: 18px 20px;
+  text-align: left;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+#agx button.agx-card:hover,
+#dbml button.agx-card:hover,
+#sdq .chtile:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-sm);
+}
+
+#agx button.agx-card > span:first-child,
+#dbml button.agx-card > span:first-child {
+  font: 600 0.72rem var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+
+#agx button.agx-card > b,
+#dbml button.agx-card > b {
+  font-size: 1.02rem;
+  font-weight: 700;
+  line-height: 1.38;
+  color: var(--text);
+  margin: 0 !important;
+}
+
+#agx button.agx-card > span:last-child,
+#dbml button.agx-card > span:last-child {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font: 600 0.74rem var(--mono);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  color: var(--muted);
+}
+
+#agx button.agx-card.is-read,
+#dbml button.agx-card.is-read,
+#sdq .chtile.complete {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+}
+
+#agx button.agx-card.is-read > span:last-child,
+#dbml button.agx-card.is-read > span:last-child {
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* 6. Interactive Controls, Quiz Options, Pager & Toast */
+#agx .agx-readbox,
+#dbml .agx-readbox {
+  margin: 28px 0 0;
+  padding: 16px 18px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+#agx .agx-btn,
+#dbml .agx-btn,
+#sdq .btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font: 600 0.88rem var(--font);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+#agx .agx-btn[data-read]:not(:disabled),
+#dbml .agx-btn[data-read]:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+#agx .agx-btn:hover:not(:disabled),
+#dbml .agx-btn:hover:not(:disabled),
+#sdq .btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+#agx .agx-btn[data-read]:hover:not(:disabled),
+#dbml .agx-btn[data-read]:hover:not(:disabled) {
+  filter: brightness(1.06);
+  color: var(--accent-ink);
+}
+
+#agx .agx-btn:disabled,
+#dbml .agx-btn:disabled,
+#sdq .btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+#agx .agx-pager,
+#dbml .agx-pager {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+#agx .agx-pager .agx-note,
+#dbml .agx-pager .agx-note {
+  text-align: center;
+  font: 600 0.85rem var(--mono);
+  color: var(--muted);
+}
+
+#agx .agx-pager .agx-msg,
+#dbml .agx-pager .agx-msg {
+  grid-column: 1 / -1;
+  text-align: center;
+  margin: 4px 0 0;
+}
+
+#agx .agx-q,
+#dbml .agx-q,
+#sdq .qcard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin: 14px 0;
+}
+
+#agx .agx-opt,
+#dbml .agx-opt,
+#sdq .opt {
+  appearance: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  font: 500 0.94rem/1.45 var(--font);
+  margin: 8px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+#agx .agx-opt:hover:not(:disabled),
+#dbml .agx-opt:hover:not(:disabled),
+#sdq .opt:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
+#agx .agx-opt.right,
+#dbml .agx-opt.right,
+#sdq .opt.right {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  font-weight: 600;
+}
+
+#agx .agx-opt.wrong,
+#dbml .agx-opt.wrong,
+#sdq .opt.wrong {
+  border-color: #e07d7d;
+  background: color-mix(in srgb, #e07d7d 14%, var(--bg));
+}
+
+#agx .quest-toast,
+#dbml .quest-toast,
+#sdq .toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  background: var(--accent);
+  color: var(--accent-ink);
+  padding: 9px 18px;
+  border-radius: 999px;
+  font: 700 0.88rem var(--font);
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+  z-index: 99;
+}
+
+#agx .quest-toast.show,
+#dbml .quest-toast.show,
+#sdq .toast.show {
+  opacity: 1;
+}
+
+/* Shared Content Elements in #dbml */
+#dbml code { font-family: var(--mono); background: var(--surface-2); padding: 2px 6px; border-radius: 6px; font-size: 0.87em; }
+#dbml pre { background: #06100e; color: #e4f2eb; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; overflow-x: auto; font: 400 0.82rem/1.6 var(--mono); margin: 1em 0; }
+#dbml pre code { background: none; padding: 0; font-size: inherit; }
+#dbml .card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin: 16px 0; }
+#dbml .figure { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin: 20px 0; }
+#dbml .figure svg { width: 100%; height: auto; display: block; }
+#dbml figcaption { color: var(--muted); font-size: 0.86rem; margin-top: 8px; text-align: center; }
+#dbml .tip { border-left: 3px solid var(--accent); padding: 10px 14px; background: var(--surface-2); border-radius: 0 10px 10px 0; margin: 14px 0; }
+#dbml .warn { border-left: 3px solid #f7c75a; padding: 10px 14px; background: var(--surface-2); border-radius: 0 10px 10px 0; margin: 14px 0; }
+#dbml .sv-box { fill: var(--surface-2); stroke: var(--border-strong); stroke-width: 1.3; }
+#dbml .sv-hot { fill: var(--accent); stroke: none; }
+#dbml .sv-end { fill: var(--surface); stroke: var(--accent); stroke-width: 1.6; }
+#dbml .sv-zone { fill: none; stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 5 4; }
+#dbml .sv-line { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+#dbml .sv-dash { fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-dasharray: 5 4; }
+#dbml .sv-ah { fill: var(--muted); }
+#dbml .sv-t { fill: var(--text); font-family: var(--font); font-size: 13px; font-weight: 650; }
+#dbml .sv-onhot { fill: var(--accent-ink); font-family: var(--font); font-size: 13px; font-weight: 700; }
+#dbml .sv-s { fill: var(--muted); font-family: var(--font); font-size: 11.5px; }
+#dbml .sv-tc { text-anchor: middle; }
+#dbml .agx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+#dbml .agx-realm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+#dbml .agx-realm-card { min-width: 0; margin: 0; }
+#dbml .agx-realm-category { display: inline-flex; align-self: flex-start; padding: 5px 9px; border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border)); border-radius: 999px; color: var(--accent); font: 600 .7rem/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+#dbml .agx-stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+#dbml .agx-stat b { display: block; font-family: var(--mono); font-size: 1.3rem; margin-top: 4px; }
+#dbml .agx-bar { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 10px; }
+#dbml .agx-bar span { display: block; height: 100%; background: var(--accent); }
+#dbml .agx-badge { padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+#dbml .agx-badge.on { border-color: var(--accent); }
+#dbml .agx-note { color: var(--muted); font-size: 0.88rem; }
+#dbml .agx-msg { min-height: 1.4em; color: var(--accent); font-weight: 600; margin: 10px 0 0; }
+#dbml [hidden] { display: none !important; }
+
+/* 7. Responsive Breakpoints */
+@media (max-width: 760px) {
+  #dbml .agx-realm-grid { grid-template-columns: minmax(0, 1fr); }
+  #agx .agx-tabs,
+  #dbml .agx-tabs,
+  #sdq nav.tabs {
+    top: 58px;
+    margin: 0 0 18px;
+  }
+
+  #agx .quest-hud,
+  #dbml .quest-hud,
+  #sdq .top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  #agx .quest-stats,
+  #dbml .quest-stats,
+  #sdq .stats {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  #agx table,
+  #dbml table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 620px) {
+  #agx #agx-p-read,
+  #dbml #agx-p-read {
+    padding: 18px 16px;
+    border-radius: 12px;
+  }
+
+  #agx .agx-cols,
+  #dbml .agx-cols,
+  #sdq .chgrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  #agx button.agx-card,
+  #dbml button.agx-card,
+  #sdq .chtile {
+    min-height: 0;
+    padding: 15px 16px;
+  }
+
+  #agx .agx-readbox,
+  #dbml .agx-readbox {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+
+  #agx .agx-pager,
+  #dbml .agx-pager {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  #agx .agx-pager .agx-note,
+  #dbml .agx-pager .agx-note {
+    grid-column: 1 / -1;
+    order: -1;
+    text-align: left;
+  }
+}
+
+
+/* ==========================================================
+   ASTRALSURGE EDITORIAL SYSTEM v8
+   Intentional final layer: calmer canvas, sharper hierarchy,
+   adaptive post layouts, accessible controls and readable prose.
+   Blogger widgets, page data, quest logic and article tools stay intact.
+   ========================================================== */
+
+/* 1. Design tokens ------------------------------------------------ */
+:root {
+  --max: 1320px;
+  --reading: 760px;
+  --radius: 18px;
+  --post-lh: 1.82;
+  --bg: #0c0e11;
+  --surface: #15181d;
+  --surface-2: #191d23;
+  --border: #262b33;
+  --border-strong: #353b46;
+  --text: #f2f1ed;
+  --muted: #989ea8;
+  --link: #b7a9ff;
+  --grid: color-mix(in srgb, var(--accent) 4%, transparent);
+  --grid-strong: color-mix(in srgb, var(--accent) 11%, transparent);
+  --shadow-sm: 0 3px 12px rgba(0,0,0,.14);
+  --shadow-lg: 0 22px 58px rgba(0,0,0,.28);
+}
+:root[data-theme="dark"] {
+  --bg: #0c0e11;
+  --surface: #15181d;
+  --surface-2: #191d23;
+  --border: #262b33;
+  --border-strong: #353b46;
+  --text: #f2f1ed;
+  --muted: #989ea8;
+  --link: #b7a9ff;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #f7f8fa;
+  --border: #d9dde4;
+  --border-strong: #c4cbd5;
+  --text: #171a1f;
+  --muted: #66707d;
+  --link: #5b44d6;
+  --grid: color-mix(in srgb, var(--accent) 5%, transparent);
+  --grid-strong: color-mix(in srgb, var(--accent) 13%, transparent);
+  --shadow-sm: 0 3px 12px rgba(25,44,31,.06);
+  --shadow-lg: 0 22px 52px rgba(25,44,31,.13);
+  color-scheme: light;
+}
+:root[data-theme="oled"] {
+  --bg: #000;
+  --surface: #0b0c0f;
+  --surface-2: #111419;
+  --border: #262b33;
+  --border-strong: #353b46;
+  --text: #f2f1ed;
+  --muted: #989ea8;
+  --link: #b7a9ff;
+  color-scheme: dark;
+}
+:root[data-theme="paper"] {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #f7f8fa;
+  --border: #d9dde4;
+  --border-strong: #c4cbd5;
+  --text: #171a1f;
+  --muted: #66707d;
+  --link: #5b44d6;
+  --shadow-sm: 0 3px 12px rgba(57,43,21,.06);
+  --shadow-lg: 0 22px 52px rgba(57,43,21,.13);
+  color-scheme: light;
+}
+
+/* 2. Canvas and motion: let content lead, atmosphere stay subtle --- */
+html { scroll-padding-top: 100px; }
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+body::before { opacity: .42; }
+body::after {
+  background:
+    radial-gradient(closest-side at 25% 24%, color-mix(in srgb, var(--accent) 10%, transparent), transparent),
+    radial-gradient(closest-side at 78% 68%, color-mix(in srgb, var(--link) 8%, transparent), transparent);
+  filter: blur(12px);
+}
+[data-bg="grid"] body::before { background-size: 52px 52px; }
+[data-bg="dots"] body::before { background-size: 25px 25px; }
+[data-bg="aurora"] body::before {
+  background: linear-gradient(138deg, var(--bg) 0%, color-mix(in srgb, var(--surface-2) 42%, var(--bg)) 52%, var(--bg) 100%);
+}
+[data-bg="aurora"] body::after { opacity: .58; }
+[data-bg="solid"] body::before { opacity: 0; }
+
+/* 3. Header and navigation --------------------------------------- */
+.top {
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--border-strong) 70%, transparent);
+  box-shadow: 0 8px 28px rgba(0,0,0,.08);
+}
+.top .wrap { min-height: 72px; height: 72px; gap: 20px; }
+.top-start { gap: 14px; }
+.brand {
+  gap: 13px;
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: -.035em;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+}
+.brand-wordmark {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.brand-name {
+  color: var(--text);
+  font-weight: 850;
+  letter-spacing: -.045em;
+}
+.brand-descriptor {
+  align-self: center;
+  padding-left: 8px;
+  border-left: 1px solid var(--border-strong);
+  color: var(--accent);
+  font: 600 .64rem/1 var(--mono);
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.brand-mark {
+  width: 38px;
+  height: 38px;
+  flex-basis: 38px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 9%, transparent), 0 6px 18px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.xp-pill {
+  min-height: 34px;
+  padding: 5px 13px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border-color: var(--border);
+  font-size: .72rem;
+}
+.main-nav ul { gap: 3px; }
+.main-nav a {
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: .84rem;
+  font-weight: 600;
+}
+.main-nav a:hover,
+.main-nav a[aria-current="page"] {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+.top .tool-btn,
+.top .icon-btn {
+  min-height: 40px;
+  border-radius: 999px;
+}
+.top .tool-btn { padding-inline: 14px; }
+.top .icon-btn { width: 40px; }
+.nav-toggle { border-radius: 12px !important; }
+
+/* 4. Hero: strong editorial welcome, restrained technical artwork -- */
+.hero {
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr);
+  min-height: 330px;
+  margin: 32px 0 30px;
+  padding: clamp(28px, 4.5vw, 56px);
+  gap: clamp(18px, 3vw, 42px);
+  border-radius: 26px;
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--border-strong));
+  background:
+    radial-gradient(ellipse at 82% 46%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 42%),
+    linear-gradient(122deg, var(--surface) 0%, color-mix(in srgb, var(--surface-2) 68%, var(--bg)) 100%);
+  box-shadow: var(--shadow-sm);
+}
+.hero::after { opacity: .22; }
+.hero-copy { max-width: 650px; }
+.hero .kicker { margin-bottom: 18px; }
+.hero h1 {
+  max-width: 22ch;
+  margin-bottom: 18px;
+  font-size: clamp(2.5rem, 3.5vw, 3.6rem);
+  line-height: .99;
+  letter-spacing: -.065em;
+}
+.hero h1 em { color: var(--accent); }
+.hero .lede {
+  max-width: 52ch;
+  margin-bottom: 24px;
+  font-size: clamp(.98rem, 1.2vw, 1.08rem);
+  line-height: 1.75;
+}
+.hero-topics ul { gap: 8px; }
+.hero-topics a {
+  min-height: 38px;
+  align-items: center;
+  padding: 8px 14px;
+  border-color: var(--border-strong);
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  font-size: .82rem;
+  font-weight: 650;
+}
+.hero-art { height: 250px; }
+.art-laptop { filter: drop-shadow(0 24px 26px rgba(0,0,0,.34)); }
+.art-chip { box-shadow: 0 8px 25px rgba(0,0,0,.16); }
+
+/* 5. Quest hub: clear hierarchy, calmer panels, consistent actions --- */
+.quest-hub { margin: 0 0 38px; }
+.quest-hub-head {
+  margin-bottom: 16px;
+  align-items: center;
+}
+.quest-hub-head h2 {
+  font-size: clamp(1.25rem, 1.8vw, 1.55rem);
+  letter-spacing: -.04em;
+}
+.quest-hub-head p { font-size: .88rem; }
+.quest-hub-grid { gap: 18px; align-items: stretch; }
+.quest-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 270px;
+  gap: 14px;
+  padding: clamp(20px, 2vw, 27px);
+  border-radius: 21px;
+  border-color: var(--border);
+  background: linear-gradient(148deg, var(--surface) 0%, color-mix(in srgb, var(--surface-2) 72%, var(--bg)) 100%);
+  box-shadow: var(--shadow-sm);
+}
+.quest-card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 0%, transparent) 82%);
+  opacity: .8;
+}
+.quest-card::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: -65px;
+  top: -75px;
+  width: 170px;
+  height: 170px;
+  border: 1px solid color-mix(in srgb, var(--accent) 12%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 22px color-mix(in srgb, var(--accent) 3%, transparent), 0 0 0 48px color-mix(in srgb, var(--accent) 2%, transparent);
+  pointer-events: none;
+}
+.quest-card .quest-kicker {
+  color: var(--accent);
+  font-size: .66rem;
+  letter-spacing: .11em;
+}
+.quest-card h3 {
+  max-width: 22ch;
+  font-size: clamp(1.1rem, 1.4vw, 1.28rem);
+  line-height: 1.25;
+  letter-spacing: -.035em;
+}
+.quest-card p { max-width: 39ch; line-height: 1.65; font-size: .87rem; }
+.quest-stats {
+  gap: 8px 15px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: .76rem;
+}
+.quest-stats b { font-size: .76rem; }
+.quest-bar { height: 5px; background: color-mix(in srgb, var(--surface-2) 85%, var(--bg)); }
+.quest-bar span { border-radius: inherit; box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 24%, transparent); }
+.quest-go {
+  min-height: 40px;
+  padding: 8px 17px;
+  border: 1px solid var(--accent);
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--accent) 10%, transparent);
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+.quest-go:hover { filter: brightness(1.04); box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 16%, transparent); }
+
+/* Search and section headers ------------------------------------- */
+.search { margin: 0 0 30px; }
+.search input {
+  height: 56px;
+  padding-inline: 20px 52px;
+  border-radius: 16px;
+  border-color: var(--border-strong);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  box-shadow: 0 4px 18px rgba(0,0,0,.04);
+}
+.search input::placeholder { color: color-mix(in srgb, var(--muted) 78%, transparent); }
+.search kbd {
+  right: 15px;
+  min-width: 25px;
+  text-align: center;
+  border-radius: 7px;
+  padding: 3px 7px;
+  background: var(--surface-2);
+}
+.sec-head {
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 15px;
+  border-bottom-color: var(--border);
+}
+.sec-head h2 { font-size: clamp(1.3rem, 1.8vw, 1.55rem); letter-spacing: -.04em; }
+.view-all { align-items: center; font-size: .85rem; }
+
+/* 6. Story cards: editorial lead + adaptive secondary stories ------ */
+.home-grid { gap: 20px; align-items: stretch; }
+.home-grid > .feature {
+  position: relative;
+  min-height: 300px;
+  border-radius: 24px;
+  border-color: var(--border);
+  background: linear-gradient(135deg, var(--surface) 0%, color-mix(in srgb, var(--surface-2) 55%, var(--surface)) 100%);
+  box-shadow: var(--shadow-sm);
+}
+.home-grid > .feature::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  top: -130px;
+  right: -85px;
+  width: 310px;
+  height: 310px;
+  border: 1px solid color-mix(in srgb, var(--accent) 10%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 26px color-mix(in srgb, var(--accent) 2.5%, transparent), 0 0 0 58px color-mix(in srgb, var(--accent) 2%, transparent);
+  pointer-events: none;
+}
+.feature-img { background: var(--surface-2); }
+.feature-img img { object-fit: cover; }
+.feature-body { position: relative; z-index: 1; padding: clamp(27px, 3.5vw, 48px); gap: 15px; }
+.feature h2 {
+  font-size: clamp(1.75rem, 2.75vw, 2.75rem);
+  line-height: 1.08;
+  letter-spacing: -.055em;
+  max-width: 24ch;
+}
+.feature p { max-width: 58ch; font-size: .96rem; line-height: 1.72; -webkit-line-clamp: 3; }
+.feature .meta { margin-top: 4px; }
+.feature.no-img {
+  min-height: 225px;
+  background:
+    radial-gradient(ellipse at 90% 12%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 36%),
+    linear-gradient(118deg, var(--surface) 0%, color-mix(in srgb, var(--surface-2) 45%, var(--surface)) 100%);
+}
+.feature.no-img::before {
+  content: "LATEST FIELD NOTE";
+  position: absolute;
+  right: 34px;
+  bottom: 22px;
+  color: color-mix(in srgb, var(--muted) 48%, transparent);
+  font: 600 .63rem var(--mono);
+  letter-spacing: .16em;
+  pointer-events: none;
+}
+.feature.no-img .feature-body { padding: clamp(25px, 3.2vw, 42px); }
+.feature.no-img h2 { max-width: 31ch; font-size: clamp(1.8rem, 3vw, 2.85rem); }
+.feature.no-img p:empty { display: none; }
+
+.home-grid > .card {
+  border-radius: 19px;
+  border-color: var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.home-grid > .card .card-img { background: var(--surface-2); }
+.home-grid > .card .card-img img { object-fit: cover; }
+.home-grid > .card .card-body { padding: 22px; gap: 12px; }
+.home-grid > .card h2 { font-size: 1.12rem; line-height: 1.34; letter-spacing: -.035em; }
+.home-grid > .card p { font-size: .89rem; line-height: 1.68; -webkit-line-clamp: 3; }
+.card p:empty { display: none; }
+.card .meta { font-size: .77rem; }
+.tag {
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  font-size: .65rem;
+  letter-spacing: .075em;
+}
+
+/* Exactly one secondary post: use the whole row, not a lonely narrow column. */
+.home-grid > .card:nth-child(2):last-child {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(240px, .72fr) minmax(0, 1.28fr);
+  align-items: stretch;
+  min-height: 210px;
+}
+.home-grid > .card:nth-child(2):last-child .card-img { min-height: 210px; height: 100%; }
+.home-grid > .card:nth-child(2):last-child .card-body { padding: clamp(22px, 3vw, 36px); }
+.home-grid > .card:nth-child(2):last-child.no-img {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) !important;
+  background:
+    radial-gradient(ellipse at 96% 4%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 33%),
+    var(--surface);
+}
+.home-grid > .card:nth-child(2):last-child.no-img .card-body {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  align-content: center;
+  align-items: center;
+  gap: 12px clamp(22px, 4vw, 54px);
+}
+.home-grid > .card:nth-child(2):last-child.no-img .tag,
+.home-grid > .card:nth-child(2):last-child.no-img .meta { grid-column: 1 / -1; justify-self: start; }
+.home-grid > .card:nth-child(2):last-child.no-img .tag { width: max-content; max-width: 100%; }
+.home-grid > .card:nth-child(2):last-child.no-img .meta { margin-top: 0; padding-top: 2px; }
+.home-grid > .card:nth-child(2):last-child.no-img:has(p:empty) .card-body { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.home-grid > .card:nth-child(2):last-child.no-img:has(p:empty) h2 { max-width: 56ch; font-size: clamp(1.35rem, 2vw, 1.9rem); }
+.home-grid > .card:nth-child(2):last-child.no-img:has(p:empty) .meta { align-self: flex-start; }
+.home-grid > .card:nth-child(2):last-child.no-img h2 { grid-column: 1; grid-row: 2; font-size: clamp(1.35rem, 2vw, 1.9rem); }
+.home-grid > .card:nth-child(2):last-child.no-img p { grid-column: 2; grid-row: 2; }
+.home-grid:has(> .card:nth-child(3):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* 7. Long-form reading experience --------------------------------- */
+.article { max-width: var(--reading); padding-bottom: 20px; }
+.crumbs { margin: 38px 0 18px; font-size: .73rem; letter-spacing: .02em; }
+.article h1 {
+  max-width: 22ch;
+  margin-bottom: 20px;
+  font-size: clamp(2.2rem, 4.7vw, 3.65rem);
+  line-height: 1.02;
+  letter-spacing: -.065em;
+}
+.article-meta { gap: 8px 14px; padding-bottom: 22px; margin-bottom: 22px; font-size: .82rem; }
+.toolbar {
+  top: 72px;
+  margin-bottom: 30px;
+  padding: 9px 0;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+}
+.tool-group { padding: 4px; border-color: var(--border); }
+.tool-btn { min-height: 40px; padding: 7px 13px; }
+.post-body { font-size: clamp(1.03rem, 1.1vw, 1.12rem); line-height: var(--post-lh); }
+.post-body p { margin-bottom: 1.25em; }
+.post-body h2 {
+  margin: 2.35em 0 .65em;
+  padding-bottom: 12px;
+  border-bottom-color: var(--border);
+  font-size: clamp(1.55rem, 2.8vw, 2.1rem);
+  letter-spacing: -.05em;
+}
+.post-body h3 { margin-top: 1.8em; font-size: 1.3rem; letter-spacing: -.035em; }
+.post-body blockquote {
+  padding: 20px 24px;
+  border-left-width: 4px;
+  border-radius: 0 14px 14px 0;
+  background: linear-gradient(105deg, color-mix(in srgb, var(--accent) 7%, var(--surface)), var(--surface));
+}
+.post-body :not(pre) > code { border-color: var(--border); background: var(--surface-2); }
+.post-body pre {
+  padding: 24px 20px;
+  border-color: #263b31;
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 12px 30px rgba(0,0,0,.12);
+}
+.copy-code { min-height: 34px; padding: 6px 11px; border-radius: 9px; }
+.article-toc {
+  margin-bottom: 34px;
+  padding: 21px 24px;
+  border-radius: 17px;
+  background: linear-gradient(135deg, var(--surface), color-mix(in srgb, var(--surface-2) 44%, var(--surface)));
+}
+.article-toc summary { font-size: .98rem; }
+.post-labels { gap: 7px; }
+.post-labels a { min-height: 34px; display: inline-flex; align-items: center; }
+.author-box { padding: 23px; border-radius: 17px; }
+.post-nav a { min-height: 100px; padding: 20px; border-radius: 16px; }
+.related-post-card { padding: 17px; border-radius: 15px; }
+.share a, .share button { min-height: 38px; }
+.share a.ic, .share button.ic { width: 40px; height: 40px; min-height: 40px; }
+
+/* 8. Sidebar, utility panels and feedback -------------------------- */
+.layout { gap: clamp(34px, 4vw, 58px); padding-top: 34px; }
+.sidebar .widget {
+  padding: 22px;
+  border-color: var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.sidebar h2.title { font-size: .98rem; }
+.sidebar li { border-bottom-color: var(--border); line-height: 1.5; }
+.settings {
+  border-color: var(--border-strong);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+.settings-head { font-size: 1.05rem; }
+.opt legend { letter-spacing: .11em; }
+.chip { min-height: 36px; padding: 7px 12px; border-radius: 999px; }
+.chip[aria-pressed="true"] { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent); }
+.toast { border-radius: 999px; box-shadow: var(--shadow-lg); }
+.to-top { border-radius: 14px; box-shadow: var(--shadow-lg); }
+footer { padding-top: 44px; }
+
+/* 9. Accessibility and responsive behavior ------------------------ */
+:focus-visible {
+  outline: 3px solid var(--accent) !important;
+  outline-offset: 3px;
+}
+button, a, input, summary { -webkit-tap-highlight-color: color-mix(in srgb, var(--accent) 18%, transparent); }
+@media (hover: hover) and (pointer: fine) {
+  .home-grid > .card:hover,
+  .home-grid > .feature:hover,
+  .quest-card:hover {
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--accent) 60%, var(--border-strong));
+    box-shadow: var(--shadow-lg);
+  }
+}
+@media (max-width: 1080px) {
+  .top .wrap { display: flex; height: 68px; min-height: 68px; gap: 12px; }
+  .main-nav { display: none; }
+  .nav-toggle { display: grid; margin-left: auto; }
+  .top.nav-open .main-nav {
+    display: block;
+    position: absolute;
+    top: 68px;
+    left: 0;
+    right: 0;
+    padding: 14px 22px 18px;
+    background: color-mix(in srgb, var(--bg) 97%, transparent);
+    border-bottom: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-lg);
+  }
+  .top.nav-open .main-nav ul { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+  .top.nav-open .main-nav a { padding: 12px 14px; border-radius: 11px; }
+  .top .top-tools { gap: 5px; }
+  .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-grid > .feature { grid-template-columns: minmax(0, 1fr); }
+  .home-grid > .feature .feature-img { aspect-ratio: 16 / 8; }
+  .quest-hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .quest-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .quest-card { padding: 19px; }
+  .quest-card p { font-size: .84rem; }
+}
+@media (max-width: 960px) {
+  .hero h1 { font-size: clamp(2.15rem, 4.1vw, 2.9rem); max-width: 20ch; }
+  .hero-art { height: 205px; }
+}
+@media (max-width: 760px) {
+  .wrap { padding-inline: 18px; }
+  .top .wrap { height: 64px; min-height: 64px; }
+  .brand { font-size: .96rem; }
+  .brand-mark { width: 34px; height: 34px; flex-basis: 34px; }
+  .top.nav-open .main-nav { top: 64px; padding: 10px 18px 16px; }
+  .hero { grid-template-columns: minmax(0, 1fr); min-height: 0; margin: 18px 0 23px; padding: 26px 22px; border-radius: 22px; gap: 4px; }
+  .hero h1 { max-width: 14ch; font-size: clamp(2.4rem, 8.2vw, 3.5rem); }
+  .hero-art { height: 146px; max-width: 400px; margin: 8px auto 0; }
+  .quest-hub { margin-bottom: 28px; }
+  .quest-hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .quest-card { min-height: 250px; padding: 17px; border-radius: 17px; }
+  .quest-card h3 { font-size: 1.08rem; }
+  .quest-card p { font-size: .83rem; }
+  .quest-stats { gap: 8px 10px; }
+  .search { margin-bottom: 25px; }
+  .search input { height: 52px; }
+  .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .home-grid > .feature { grid-column: 1 / -1; }
+  .home-grid > .feature .feature-img { aspect-ratio: 16 / 9; }
+  .home-grid > .feature .feature-body { padding: 25px; }
+  .feature h2 { font-size: clamp(1.65rem, 5.8vw, 2.3rem); }
+  .home-grid > .card .card-body { padding: 17px; gap: 10px; }
+  .home-grid > .card h2 { font-size: 1.02rem; }
+  .home-grid > .card:nth-child(2):last-child { grid-column: 1 / -1; }
+  .home-grid > .card:nth-child(2):last-child.no-img .card-body { gap: 10px 22px; }
+  .article { padding-inline: 0; }
+  .crumbs { margin-top: 27px; }
+  .toolbar { top: 64px; }
+  .layout { padding-top: 25px; }
+  .settings { top: 76px; right: 12px; max-height: calc(100dvh - 92px); }
+  .post-body { font-size: 1.04rem; }
+  .related-posts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .wrap { padding-inline: 15px; }
+  .top .wrap { height: 60px; min-height: 60px; gap: 8px; }
+  .top.nav-open .main-nav { top: 60px; padding-inline: 15px; }
+  .top-start { gap: 8px; }
+  .brand { gap: 9px; max-width: none; overflow: visible; font-size: .92rem; flex: 0 1 auto; }
+  .brand-wordmark { flex-direction: column; align-items: flex-start; gap: 2px; line-height: 1; }
+  .brand-descriptor { align-self: flex-start; padding-left: 0; border-left: 0; font-size: .50rem; letter-spacing: .16em; line-height: 1.1; }
+  .brand-mark { width: 32px; height: 32px; flex-basis: 32px; border-radius: 10px; }
+  .top .top-tools { gap: 4px; }
+  .top .tool-btn { min-height: 38px; padding-inline: 10px; font-size: .73rem; }
+  .top .icon-btn { width: 38px; min-height: 38px; }
+  #focus-toggle { display: none; }
+  .xp-pill { display: none; }
+  .hero { margin-top: 13px; padding: 22px 18px; }
+  .hero h1 { font-size: clamp(2.15rem, 9.3vw, 3.05rem); }
+  .hero .lede { margin-bottom: 18px; font-size: .94rem; }
+  .hero-art { height: 105px; }
+  .quest-hub-head { align-items: flex-start; flex-direction: column; gap: 3px; }
+  .quest-hub-grid { grid-template-columns: minmax(0, 1fr); gap: 11px; }
+  .quest-card { min-height: 0; padding: 19px; gap: 11px; }
+  .quest-card h3 { max-width: 28ch; font-size: 1.13rem; }
+  .quest-card p { max-width: 58ch; }
+  .quest-stats { padding-top: 10px; }
+  .quest-go { min-height: 40px; }
+  .search input { border-radius: 14px; }
+  .sec-head { margin-bottom: 15px; }
+  .home-grid { grid-template-columns: minmax(0, 1fr); gap: 13px; }
+  .home-grid > .feature { grid-column: 1; }
+  .home-grid > .feature .feature-img { aspect-ratio: 16 / 9; }
+  .home-grid > .feature .feature-body { padding: 21px; gap: 12px; }
+  .feature h2 { font-size: clamp(1.6rem, 7vw, 2.15rem); }
+  .feature.no-img { min-height: 0; }
+  .feature.no-img::before { right: 17px; bottom: 13px; font-size: .55rem; }
+  .feature.no-img .feature-body { padding: 23px 21px; }
+  .feature.no-img h2 { font-size: clamp(1.6rem, 7vw, 2.25rem); }
+  .home-grid > .card .card-body { padding: 20px; }
+  .home-grid > .card h2 { font-size: 1.08rem; }
+  .home-grid > .card:nth-child(2):last-child { display: flex; grid-column: auto; }
+  .home-grid > .card:nth-child(2):last-child.no-img { display: block; }
+  .home-grid > .card:nth-child(2):last-child.no-img .card-body { display: flex; gap: 11px; }
+  .home-grid > .card:nth-child(2):last-child.no-img h2,
+  .home-grid > .card:nth-child(2):last-child.no-img p { grid-column: auto; grid-row: auto; }
+  .home-grid:has(> .card:nth-child(3):last-child) { grid-template-columns: minmax(0, 1fr); }
+  .article h1 { font-size: clamp(2rem, 9vw, 2.75rem); }
+  .post-body { font-size: 1rem; line-height: 1.82; }
+  .post-body pre { padding: 40px 13px 16px; font-size: .77rem; }
+  .article-toc { padding: 17px; }
+  .post-nav { gap: 10px; }
+  .post-nav a { min-height: 0; }
+  .related-posts-grid { grid-template-columns: minmax(0, 1fr); }
+  .site-share { min-width: 0; }
+  .settings { top: 68px; right: 10px; width: min(360px, calc(100vw - 20px)); max-height: calc(100dvh - 80px); padding: 16px; }
+  .layout { padding-bottom: 35px; }
+  .sidebar { padding-bottom: 55px; }
+  footer .wrap { gap: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .home-grid > .card:hover,
+  .home-grid > .feature:hover,
+  .quest-card:hover { transform: none; }
+}
+@media print {
+  .top, .settings, .reading-progress, .toolbar, .share, .to-top, .toast, .sidebar, .quest-hub, .search, .hero-art, footer { display: none !important; }
+  body, :root { background: #fff !important; color: #111 !important; }
+  .wrap, .layout, .article { width: auto !important; max-width: none !important; padding: 0 !important; margin: 0 !important; }
+  .post-body { font-size: 11pt; line-height: 1.55; }
+  .post-body pre { white-space: pre-wrap; overflow: visible; }
+}
+
+
+
+/* ---------- AstralSurge Learnings wordmark: final header override ---------- */
+#top .top-start {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+#top .brand.as-brand {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 0;
+  overflow: visible;
+  color: var(--text);
+  text-decoration: none;
+  white-space: normal;
+  text-overflow: clip;
+  line-height: 1;
+}
+#top .brand.as-brand:hover { color: var(--text); }
+#top .as-brand-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid color-mix(in srgb, var(--accent) 72%, white 8%);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 10%, transparent),
+              0 6px 18px color-mix(in srgb, var(--accent) 15%, transparent);
+}
+#top .as-brand-mark span {
+  display: block;
+  font: 800 .69rem/1 var(--mono);
+  letter-spacing: -.06em;
+}
+#top .as-brand-copy {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  overflow: visible;
+  white-space: nowrap;
+  line-height: 1;
+}
+#top .as-brand-primary {
+  display: block;
+  color: var(--text);
+  font: 850 1rem/1.02 var(--font);
+  letter-spacing: -.045em;
+  white-space: nowrap;
+}
+#top .as-brand-secondary {
+  display: inline-block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--accent);
+  font: 700 .72rem/1 var(--font);
+  letter-spacing: -.01em;
+  text-transform: none;
+  white-space: nowrap;
+}
+@media (min-width: 1181px) {
+  #top .wrap {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    align-items: center;
+    gap: 18px;
+  }
+  #top .top-start { gap: 13px; }
+  #top .main-nav { min-width: 0; }
+}
+@media (min-width: 961px) and (max-width: 1180px) {
+  #top .wrap { display: flex; gap: 10px; }
+  #top .top-start { flex: 0 1 auto; gap: 8px; }
+  #top .xp-pill { display: none; }
+  #top .main-nav { flex: 1 1 auto; min-width: 0; }
+  #top .main-nav ul { gap: 0; }
+  #top .main-nav a { padding: 8px 7px; font-size: .78rem; }
+  #top .top-end { flex: 0 0 auto; }
+  #top .top-tools { gap: 4px; }
+  #top .top .tool-btn { padding-inline: 8px; }
+  #top .as-brand-mark { flex-basis: 34px; width: 34px; height: 34px; }
+  #top .as-brand-primary { font-size: .94rem; }
+}
+@media (max-width: 960px) {
+  #top .top-start { flex: 1 1 auto; gap: 9px; }
+  #top .brand.as-brand { flex: 0 1 auto; }
+  #top .as-brand-mark { flex-basis: 34px; width: 34px; height: 34px; }
+  #top .as-brand-primary { font-size: .95rem; }
+}
+@media (max-width: 620px) {
+  #top .top-start { min-width: 0; gap: 8px; }
+  #top .brand.as-brand { gap: 9px; }
+  #top .as-brand-mark { flex-basis: 32px; width: 32px; height: 32px; border-radius: 10px; }
+  #top .as-brand-copy { flex-direction: column; align-items: flex-start; gap: 3px; }
+  #top .as-brand-primary { font-size: .89rem; letter-spacing: -.04em; }
+  #top .as-brand-secondary { font-size: .67rem; letter-spacing: -.01em; line-height: 1.05; }
+}
+@media (max-width: 350px) {
+  #top .brand.as-brand { gap: 7px; }
+  #top .as-brand-mark { flex-basis: 29px; width: 29px; height: 29px; }
+  #top .as-brand-primary { font-size: .83rem; }
+  #top .as-brand-secondary { font-size: .61rem; letter-spacing: -.01em; }
+}
+
+
+/* ---------- Inner-page brand lockup: posts, static pages and learning quests ---------- */
+.article-brand {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  margin: 30px 0 0;
+}
+.article-brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none !important;
+}
+.article-brand-link:hover { color: var(--text); }
+.article-brand-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border: 1px solid color-mix(in srgb, var(--accent) 75%, white 6%);
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 9%, transparent);
+  font: 800 .65rem/1 var(--mono);
+  letter-spacing: -.06em;
+}
+.article-brand-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  line-height: 1;
+  white-space: nowrap;
+}
+.article-brand-primary {
+  color: var(--text);
+  font: 800 .92rem/1.05 var(--font);
+  letter-spacing: -.04em;
+}
+.article-brand-secondary {
+  color: var(--accent);
+  font: 700 .68rem/1 var(--font);
+  letter-spacing: .015em;
+}
+.article-brand + .crumbs { margin-top: 22px; }
+body.static_page .article-brand { margin-top: 26px; margin-bottom: 22px; }
+@media (max-width: 480px) {
+  .article-brand { margin-top: 24px; }
+  .article-brand-link { gap: 9px; }
+  .article-brand-wordmark { gap: 6px; }
+  .article-brand-primary { font-size: .87rem; }
+  .article-brand-secondary { font-size: .65rem; }
+}
+@media (max-width: 350px) {
+  .article-brand-wordmark { flex-direction: column; align-items: flex-start; gap: 3px; }
+  .article-brand-secondary { font-size: .62rem; }
+}
+
+/* ---- Header layout (consolidated; overrides earlier header rules) ----
+   Three flex groups: left (brand + XP/Streak), centre (nav links),
+   right (Focus mode, Display, theme toggle). No absolute positioning
+   inside the bar; the mobile menu is the only absolutely placed element. */
+.top .wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  max-width: 1280px;
+  height: auto;
+  min-height: 64px;
+  padding-inline: 24px;
+}
+.top-start,
+.top-end,
+.top-tools {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  min-width: 0;
+}
+.top-start { gap: 14px; }
+.top-end { gap: 8px; }
+.top-tools { gap: 6px; }
+.top .brand,
+.top .xp-pill,
+.top .tool-btn,
+.top .icon-btn,
+.nav-toggle { flex-shrink: 0; }
+.main-nav {
+  flex: 1 1 auto;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  position: static;
+}
+.main-nav ul {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.main-nav a {
+  display: block;
+  white-space: nowrap;
+  padding: 9px 10px;
+}
+.top .tool-btn { white-space: nowrap; }
+
+/* Below 1240px the links move into the hamburger menu so nothing collides */
+@media (max-width: 1239px) {
+  .top .wrap { gap: 12px; }
+  .main-nav { display: none; }
+  .nav-toggle { display: grid; margin-left: auto; }
+  .top.nav-open .main-nav {
+    display: block;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    padding: 12px 24px 16px;
+    background: color-mix(in srgb, var(--bg) 97%, transparent);
+    border-bottom: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-lg);
+  }
+  .top.nav-open .main-nav ul { flex-direction: column; align-items: stretch; gap: 4px; }
+  .top.nav-open .main-nav a { padding: 12px 14px; border-radius: 11px; }
+}
+@media (max-width: 760px) {
+  .top .wrap { padding-inline: 18px; }
+}
+@media (max-width: 620px) {
+  .top .wrap { padding-inline: 14px; gap: 8px; }
+}
+
+/* The article's own brand block duplicates the sticky navbar */
+.article-brand { display: none; }
+
+/* ---------- Post browsing: full-width home grid and readable archive rows ---------- */
+.homepage #content.wrap {
+  width: 100%;
+  max-width: 1320px;
+  padding-inline: clamp(18px, 4vw, 48px);
+}
+.homepage .layout {
+  display: block;
+  padding-top: 18px;
+}
+.homepage #main-col,
+.homepage #main {
+  width: 100%;
+  max-width: none;
+}
+.home-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+.home-grid > .feature {
+  grid-column: 1 / -1;
+}
+.home-grid > .card {
+  min-width: 0;
+  border-color: var(--border);
+  box-shadow: var(--shadow-sm);
+}
+.home-grid > .card .card-body {
+  flex: 1 1 auto;
+  padding: 21px;
+}
+.home-grid > .card p,
+.home-grid > .feature p {
+  -webkit-line-clamp: 3;
+}
+.grid > .card {
+  grid-template-columns: minmax(220px, 32%) minmax(0, 1fr);
+  min-height: 190px;
+  border-color: var(--border);
+}
+.grid > .card .card-body {
+  padding: 22px 26px;
+}
+.grid > .card p {
+  -webkit-line-clamp: 3;
+}
+.blog-pager {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin: 36px 0 0;
+}
+.blog-pager .blog-pager-newer-link {
+  justify-self: start;
+  margin: 0;
+}
+.blog-pager .blog-pager-older-link {
+  justify-self: end;
+  margin: 0;
+}
+.blog-pager .pager-status {
+  color: var(--muted);
+  font-size: .82rem;
+  font-weight: 600;
+}
+@media (max-width: 960px) {
+  .home-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+  .grid > .card {
+    grid-template-columns: minmax(190px, 34%) minmax(0, 1fr);
+  }
+}
+@media (max-width: 620px) {
+  .homepage #content.wrap {
+    padding-inline: 14px;
+  }
+  .homepage .layout {
+    padding-top: 12px;
+  }
+  .home-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .home-grid:has(> .card:nth-child(3):last-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-grid > .feature {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .grid > .card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .grid > .card .card-img {
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+  }
+  .grid > .card .card-body {
+    padding: 18px;
+  }
+  .blog-pager {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    margin-top: 28px;
+  }
+  .blog-pager .pager-status {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    text-align: center;
+  }
+  .blog-pager .blog-pager-newer-link {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .blog-pager .blog-pager-older-link {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);-webkit-text-size-adjust:100%}
+body{overflow-x:hidden}
+img,svg,video,canvas,iframe,table{max-width:100%}
+svg{height:auto}
+pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+table{display:block;overflow-x:auto}
+td,th{overflow-wrap:anywhere}
+@media (max-width:600px){.agx-tabs,.tabs,.agx-pager,.viewbar{flex-wrap:wrap;gap:6px}.agx-tabs button,.tabs button{min-height:40px}}
+body{padding:20px 18px 48px}
+@media (max-width:600px){body{padding:14px 12px 36px}}
+.top,.toolbar,.sidebar{position:static!important}
+.settings,.to-top,.reading-progress{display:none!important}
+body::before,body::after{content:none!important}
+select{font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--border-strong);border-radius:12px;padding:10px 12px;min-height:44px;max-width:100%;width:100%}
+select option{background:var(--surface);color:var(--text)}
+
+.know{max-width:760px;margin:0 auto}
+.know h2{font-size:1.5rem;margin:0 0 4px;letter-spacing:-.02em}
+.know .sub{color:var(--muted);margin:0 0 14px;font-size:.95rem;line-height:1.5}
+.know nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.know nav a{display:inline-block;padding:8px 12px;border:1px solid var(--border-strong);border-radius:999px;color:var(--text);text-decoration:none;font-size:.85rem;background:var(--surface-2)}
+.know section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:18px;scroll-margin-top:12px}
+.know h3{margin:0 0 8px;font-size:1.2rem}
+.know h4{margin:18px 0 8px;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-family:var(--mono)}
+.know p{line-height:1.6;margin:0 0 8px}
+.know ul{margin:6px 0 0 18px;padding:0;line-height:1.6}
+.know pre{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px;font-family:var(--mono);font-size:.82rem;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.know .figure{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:10px;overflow:hidden}
+.know svg.diag{width:100%;height:auto;display:block}
+.know .n{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.2}
+.know .hl{fill:rgba(157,136,255,.28);stroke:var(--accent);stroke-width:1.4}
+.know .tag{fill:var(--surface-2);stroke:var(--border);stroke-width:1}
+.know .t{fill:var(--text);font-size:13px;font-weight:600;text-anchor:middle;dominant-baseline:middle;font-family:var(--font)}
+.know .cap{fill:var(--muted);font-size:11px;font-family:var(--mono)}
+.know .e{stroke:var(--accent);stroke-width:1.8;fill:none}
+.know .mk{fill:var(--accent)}
+.know .done{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.know button{font:inherit;cursor:pointer;min-height:44px;border-radius:12px;padding:10px 16px;font-weight:700;border:1px solid var(--border-strong);background:var(--accent);color:#0c0e11}
+.know button[disabled]{opacity:.6;cursor:default;background:var(--surface-2);color:var(--text)}
+@media (max-width:600px){.know section{padding:14px}.know .t{font-size:11px}}
+
+.dsa{max-width:720px;margin:0 auto}
+.dsa h2{font-size:1.5rem;margin:0 0 4px;letter-spacing:-.02em}
+.dsa .sub{color:var(--muted);margin:0 0 16px;font-size:.95rem;line-height:1.5}
+.dsa .hud{display:flex;gap:12px;flex-wrap:wrap;font-family:var(--mono);font-size:.85rem;color:var(--muted);margin-bottom:16px}
+.dsa .hud b{color:var(--text)}
+.dsa .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.dsa .topic{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.dsa .topic h3{margin:0;font-size:1.05rem}
+.dsa .topic small{color:var(--muted);font-family:var(--mono)}
+.dsa button{font:inherit;cursor:pointer;min-height:44px;border-radius:12px;padding:10px 16px;font-weight:700;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text)}
+.dsa button.primary{background:var(--accent);color:#0c0e11;border-color:transparent}
+.dsa button.ghost{background:transparent}
+.dsa button:disabled{opacity:.5;cursor:default}
+.dsa button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dsa .opt{display:block;width:100%;text-align:left;margin:8px 0;white-space:normal;overflow-wrap:anywhere;font-weight:600}
+.dsa .opt.right{background:rgba(52,211,153,.18);border-color:#34d399}
+.dsa .opt.wrong{background:rgba(248,113,113,.18);border-color:#f87171}
+.dsa .bar{height:6px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin:8px 0 14px}
+.dsa .bar span{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--link,var(--accent)))}
+.dsa .q{font-size:1.05rem;line-height:1.5;margin:4px 0 6px;font-weight:600}
+.dsa .exp{margin-top:12px;padding:12px;border-radius:12px;background:var(--surface-2);color:var(--muted);line-height:1.55;font-size:.95rem}
+.dsa .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;justify-content:space-between}
+.dsa .meta{font-family:var(--mono);font-size:.78rem;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.dsa .foot{margin-top:18px;text-align:center}
+@media (max-width:600px){.dsa .panel{padding:14px}.dsa .q{font-size:1rem}}
+
+.tabs2{display:flex;gap:8px;margin:0 0 16px;position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0}
+.tabs2 button{flex:1;min-height:44px;font:inherit;font-weight:700;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);cursor:pointer}
+.tabs2 button[aria-selected="true"]{background:var(--accent);color:#0c0e11;border-color:transparent}
+.dsa[hidden],#learn[hidden]{display:none}
+</style></head><body><div class="tabs2" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="learn">Learn</button><button type="button" role="tab" aria-selected="false" data-tab="practice">Practice</button></div><div id="learn"><main class="know"><h2>DSA Learn</h2><p class="sub">Concepts, diagrams and worked examples for the eight DSA topics. Mark each topic when you have read it.</p><nav><a href="#t0">Complexity (Big-O)</a><a href="#t1">Arrays and strings</a><a href="#t2">Hashing</a><a href="#t3">Linked lists, stacks and queues</a><a href="#t4">Trees and heaps</a><a href="#t5">Searching and sorting</a><a href="#t6">Graphs</a><a href="#t7">Dynamic programming</a></nav><section id="t0" data-id="t0"><h3>1. Complexity (Big-O)</h3><p>Big-O describes how the work grows as the input size n grows. Drop constants and lower-order terms: 3n + 5 is O(n), and n^2 + n is O(n^2). Use it to compare approaches before you write code.</p><h4>Diagram</h4><div class="figure"><svg viewBox="0 0 380 232" role="img" aria-label="Bar chart of work for different complexities at n equal 16" class="diag"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs><rect x="30" y="196" width="44" height="4" rx="6" class="hl" /><text x="52" y="218" class="t">O(1)</text><rect x="100" y="196" width="44" height="4" rx="6" class="hl" /><text x="122" y="218" class="t">O(log n)</text><rect x="170" y="190" width="44" height="10" rx="6" class="hl" /><text x="192" y="218" class="t">O(n)</text><rect x="240" y="158" width="44" height="42" rx="6" class="hl" /><text x="262" y="218" class="t">O(n log n)</text><rect x="310" y="30" width="44" height="170" rx="6" class="hl" /><text x="332" y="218" class="t">O(n^2)</text><text x="20" y="18" class="cap">Work for n = 16 (bar heights illustrate growth, not exact counts)</text></svg></div><h4>Worked example: One pass versus comparing every pair</h4><pre><code>def has_zero(nums):
+    for x in nums:          # runs n times -&gt; O(n)
+        if x == 0:
+            return True
+    return False
+
+def has_pair_sum_zero(nums):
+    for i in range(len(nums)):
+        for j in range(i + 1, len(nums)):   # about n*(n-1)/2 checks -&gt; O(n^2)
+            if nums[i] + nums[j] == 0:
+                return True
+    return False</code></pre><p style="margin-top:10px">The first function touches each element once. The second compares every pair, so the work grows with the square of n.</p><h4>Common pitfalls</h4><ul><li>Counting loops without checking what runs inside them</li><li>Forgetting that a hidden operation (like slicing a list) can cost O(n)</li></ul><div class="done"><span style="color:var(--muted);font-size:.9rem">Mark when you have studied this topic (+20 XP)</span><button type="button">Mark studied</button></div></section><section id="t1" data-id="t1"><h3>2. Arrays and strings</h3><p>Two pointers move from both ends, or both forward, so one pass can replace a nested loop. This works when the array is sorted (or the question has a monotonic property).</p><h4>Diagram</h4><div class="figure"><svg viewBox="0 0 380 180" role="img" aria-label="Sorted array with two pointers moving inward to find a pair summing to 10" class="diag"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs><rect x="20" y="60" width="50" height="40" rx="8" class="n"/><text x="45" y="80" class="t">1</text><text x="45" y="48" class="cap">0</text><rect x="78" y="60" width="50" height="40" rx="8" class="n"/><text x="103" y="80" class="t">3</text><text x="103" y="48" class="cap">1</text><rect x="136" y="60" width="50" height="40" rx="8" class="hl"/><text x="161" y="80" class="t">4</text><text x="161" y="48" class="cap">2</text><rect x="194" y="60" width="50" height="40" rx="8" class="hl"/><text x="219" y="80" class="t">6</text><text x="219" y="48" class="cap">3</text><rect x="252" y="60" width="50" height="40" rx="8" class="n"/><text x="277" y="80" class="t">8</text><text x="277" y="48" class="cap">4</text><rect x="310" y="60" width="50" height="40" rx="8" class="n"/><text x="335" y="80" class="t">11</text><text x="335" y="48" class="cap">5</text><rect x="20" y="110" width="50" height="26" rx="8" class="tag"/><text x="45" y="123" class="t">L</text><line x1="45" y1="110" x2="45" y2="102" class="e" marker-end="url(#ar)"/><rect x="310" y="110" width="50" height="26" rx="8" class="tag"/><text x="335" y="123" class="t">R</text><line x1="335" y1="110" x2="335" y2="102" class="e" marker-end="url(#ar)"/><text x="20" y="165" class="cap">Target 10: 1+11=12 too big, move R. 1+8=9 too small, move L. 3+8=11 too big, move R. 3+6=9 too small, move L. 4+6=10 found.</text></svg></div><h4>Worked example: Two-sum on a sorted array</h4><pre><code>def two_sum_sorted(nums, target):
+    lo, hi = 0, len(nums) - 1
+    while lo &lt; hi:
+        s = nums[lo] + nums[hi]
+        if s == target:
+            return lo, hi
+        if s &lt; target:
+            lo += 1          # need a bigger sum
+        else:
+            hi -= 1          # need a smaller sum
+    return None
+
+print(two_sum_sorted([1, 3, 4, 6, 8, 11], 10))   # (2, 3): 4 + 6</code></pre><p style="margin-top:10px">Each step discards one candidate for the left or right pointer, so the loop runs at most n times: O(n) instead of O(n^2).</p><h4>Common pitfalls</h4><ul><li>Using two pointers on an unsorted array without sorting first</li><li>Off-by-one errors in the loop condition</li></ul><div class="done"><span style="color:var(--muted);font-size:.9rem">Mark when you have studied this topic (+20 XP)</span><button type="button">Mark studied</button></div></section><section id="t2" data-id="t2"><h3>3. Hashing</h3><p>A hash function maps a key to a bucket index. Lookups are fast on average, but two keys can share a bucket (a collision). Chaining stores a list in each bucket; open addressing probes for another slot. Resize when the table gets full, so lookups stay near O(1).</p><h4>Diagram</h4><div class="figure"><svg viewBox="0 0 380 270" role="img" aria-label="Hash table with four buckets and chained collisions" class="diag"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs><rect x="20" y="40" width="60" height="36" rx="8" class="tag"/><text x="50" y="58" class="t">bucket 0</text><rect x="20" y="92" width="60" height="36" rx="8" class="tag"/><text x="50" y="110" class="t">bucket 1</text><rect x="20" y="144" width="60" height="36" rx="8" class="tag"/><text x="50" y="162" class="t">bucket 2</text><rect x="20" y="196" width="60" height="36" rx="8" class="tag"/><text x="50" y="214" class="t">bucket 3</text><line x1="80" y1="58" x2="110" y2="58" class="e"/><rect x="110" y="40" width="50" height="36" rx="8" class="n"/><text x="135" y="58" class="t">4</text><line x1="80" y1="110" x2="110" y2="110" class="e"/><rect x="110" y="92" width="50" height="36" rx="8" class="n"/><text x="135" y="110" class="t">9</text><line x1="162" y1="110" x2="190" y2="110" class="e" marker-end="url(#ar)"/><rect x="190" y="92" width="50" height="36" rx="8" class="n"/><text x="215" y="110" class="t">13</text><line x1="80" y1="162" x2="110" y2="162" class="e"/><rect x="110" y="144" width="50" height="36" rx="8" class="n"/><text x="135" y="162" class="t">6</text><line x1="162" y1="162" x2="190" y2="162" class="e" marker-end="url(#ar)"/><rect x="190" y="144" width="50" height="36" rx="8" class="n"/><text x="215" y="162" class="t">2</text><text x="20" y="260" class="cap">hash(key) = key % 4. 9 and 13 both land in bucket 1, so they form a chain.</text></svg></div><h4>Worked example: Counting frequencies with a dictionary</h4><pre><code>counts = {}
+for word in [&quot;red&quot;, &quot;blue&quot;, &quot;red&quot;, &quot;green&quot;]:
+    counts[word] = counts.get(word, 0) + 1
+
+print(counts)   # {&#x27;red&#x27;: 2, &#x27;blue&#x27;: 1, &#x27;green&#x27;: 1}</code></pre><p style="margin-top:10px">A Python dict is a hash table. Each count is read and written in average O(1), so the whole pass is O(n).</p><h4>Common pitfalls</h4><ul><li>Assuming keys come out in sorted order</li><li>Using mutable objects as keys (they cannot be hashed)</li></ul><div class="done"><span style="color:var(--muted);font-size:.9rem">Mark when you have studied this topic (+20 XP)</span><button type="button">Mark studied</button></div></section><section id="t3" data-id="t3"><h3>4. Linked lists, stacks and queues</h3><p>A linked list stores each value with a pointer to the next node, so inserting is cheap but reaching the k-th node takes k steps. A stack is last in, first out. A queue is first in, first out. Both are common in parsing and traversal.</p><h4>Diagram</h4><div class="figure"><svg viewBox="0 0 380 195" role="img" aria-label="Linked list before and after reversal" class="diag"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs><rect x="20" y="30" width="40" height="36" rx="8" class="n"/><text x="40" y="48" class="t">1</text><rect x="60" y="30" width="30" height="36" rx="8" class="tag"/><text x="75" y="48" class="t">•</text><line x1="90" y1="48" x2="108" y2="48" class="e" marker-end="url(#ar)"/><rect x="108" y="30" width="40" height="36" rx="8" class="n"/><text x="128" y="48" class="t">2</text><rect x="148" y="30" width="30" height="36" rx="8" class="tag"/><text x="163" y="48" class="t">•</text><line x1="178" y1="48" x2="196" y2="48" class="e" marker-end="url(#ar)"/><rect x="196" y="30" width="40" height="36" rx="8" class="n"/><text x="216" y="48" class="t">3</text><rect x="236" y="30" width="30" height="36" rx="8" class="tag"/><text x="251" y="48" class="t">•</text><line x1="266" y1="48" x2="284" y2="48" class="e" marker-end="url(#ar)"/><rect x="284" y="30" width="40" height="36" rx="8" class="n"/><text x="304" y="48" class="t">4</text><rect x="324" y="30" width="30" height="36" rx="8" class="tag"/><text x="339" y="48" class="t">•</text><text x="20" y="92" class="cap">Before: 1 → 2 → 3 → 4 → None</text><rect x="20" y="120" width="40" height="36" rx="8" class="hl"/><text x="40" y="138" class="t">4</text><rect x="60" y="120" width="30" height="36" rx="8" class="tag"/><text x="75" y="138" class="t">•</text><line x1="90" y1="138" x2="108" y2="138" class="e"/><rect x="108" y="120" width="40" height="36" rx="8" class="hl"/><text x="128" y="138" class="t">3</text><rect x="148" y="120" width="30" height="36" rx="8" class="tag"/><text x="163" y="138" class="t">•</text><line x1="178" y1="138" x2="196" y2="138" class="e"/><rect x="196" y="120" width="40" height="36" rx="8" class="hl"/><text x="216" y="138" class="t">2</text><rect x="236" y="120" width="30" height="36" rx="8" class="tag"/><text x="251" y="138" class="t">•</text><line x1="266" y1="138" x2="284" y2="138" class="e"/><rect x="284" y="120" width="40" height="36" rx="8" class="hl"/><text x="304" y="138" class="t">1</text><rect x="324" y="120" width="30" height="36" rx="8" class="tag"/><text x="339" y="138" class="t">•</text><text x="20" y="180" class="cap">After: 4 → 3 → 2 → 1 → None (each pointer was flipped)</text></svg></div><div class="figure" style="margin-top:10px"><svg viewBox="0 0 380 200" role="img" aria-label="Stack states while checking balanced brackets" class="diag"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs><rect x="30" y="114" width="60" height="32" rx="8" class="hl"/><text x="60" y="130" class="t">(</text><text x="60" y="180" class="cap">push (</text><rect x="150" y="114" width="60" height="32" rx="8" class="n"/><text x="180" y="130" class="t">(</text><rect x="150" y="78" width="60" height="32" rx="8" class="hl"/><text x="180" y="94" class="t">[</text><text x="180" y="180" class="cap">push [</text><rect x="270" y="114" width="60" height="32" rx="8" class="hl"/><text x="300" y="130" class="t">(</text><text x="300" y="180" class="cap">pop [ on ]</text><text x="20" y="20" class="cap">Stack for “([]”: last in, first out</text><rect x="300" y="0" width="0" height="0" rx="8" class="n"/><text x="300" y="0" class="t"></text><rect x="300" y="0" width="0" height="0" rx="8" class="n"/><text x="300" y="0" class="t"></text><rect x="300" y="0" width="0" height="0" rx="8" class="n"/><text x="300" y="0" class="t"></text></svg></div><h4>Worked example: Reversing a linked list and checking brackets with a stack</h4><pre><code>class Node:
+    def __init__(self, val, nxt=None):
+        self.val, self.next = val, nxt
+
+def reverse(head):
+    prev, cur = None, head
+    while cur:
+        nxt = cur.next        # save the rest of the list
+        cur.next = prev       # flip the pointer
+        prev, cur = cur, nxt
+    return prev               # new head
+
+def balanced(s):
+    pairs = {&#x27;)&#x27;: &#x27;(&#x27;, &#x27;]&#x27;: &#x27;[&#x27;, &#x27;}&#x27;: &#x27;{&#x27;}
+    stack = []
+    for ch in s:
+        if ch in &#x27;([{&#x27;:
+            stack.append(ch)
+        elif ch in pairs:
+            if not stack or stack.pop() != pairs[ch]:
+                return False
+    return not stack
+
+print(balanced(&quot;([]{})&quot;), balanced(&quot;(]&quot;))   # True False</code></pre><p style="margin-top:10px">Reversal uses three pointers and one pass, so it is O(n) time and O(1) extra space. The stack matches each closing bracket with the most recent opening bracket.</p><h4>Common pitfalls</h4><ul><li>Losing the rest of the list by not saving next before flipping</li><li>Popping an empty stack when a closing bracket arrives first</li></ul><div class="done"><span style="color:var(--muted);font-size:.9rem">Mark when you have studied this topic (+20 XP)</span><button type="button">Mark studied</button></div></section><section id="t4" data-id="t4"><h3>5. Trees and heaps</h3><p>A binary search tree keeps smaller keys on the left and larger keys on the right, so a balanced tree has height about log n. Reading it in-order gives the keys in sorted order. A min-heap is a complete tree where each parent is smaller than its children. It is stored in an array, and the minimum is always at the top.</p><h4>Diagram</h4><div class="figure"><svg viewBox="0 0 380 245" role="img" aria-label="Binary search tree with root 8" class="diag"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs><line x1="218" y1="58" x2="128" y2="128" class="e"/><line x1="218" y1="58" x2="308" y2="128" class="e"/><line x1="128" y1="128" x2="78" y2="198" class="e"/><line x1="128" y1="128" x2="178" y2="198" class="e"/><line x1="308" y1="128" x2="348" y2="198" class="e"/><rect x="200" y="40" width="36" height="36" rx="8" class="n"/><text x="218" y="58" class="t">8</text><rect x="110" y="110" width="36" height="36" rx="8" class="n"/><text x="128" y="128" class="t">3</text><rect x="290" y="110" width="36" height="36" rx="8" class="n"/><text x="308" y="128" class="t">10</text><rect x="60" y="180" width="36" height="36" rx="8" class="n"/><text x="78" y="198" class="t">1</text><rect x="160" y="180" width="36" height="36" rx="8" class="n"/><text x="178" y="198" class="t">6</text><rect x="330" y="180" width="36" height="36" rx="8" class="n"/><text x="348" y="198" class="t">14</text><text x="20" y="232" class="cap">Binary search tree: every left key is smaller, every right key is larger. In-order: 1 3 6 8 10 14</text></svg></div><div class="figure" style="margin-top:10px"><svg viewBox="0 0 380 292" role="img" aria-label="Min-heap drawn as a tree and as an array" class="diag"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs><line x1="218" y1="58" x2="128" y2="128" class="e"/><line x1="218" y1="58" x2="308" y2="128" class="e"/><line x1="128" y1="128" x2="78" y2="198" class="e"/><line x1="128" y1="128" x2="178" y2="198" class="e"/><line x1="308" y1="128" x2="308" y2="198" class="e"/><rect x="200" y="40" width="36" height="36" rx="8" class="hl"/><text x="218" y="58" class="t">1</text><rect x="110" y="110" width="36" height="36" rx="8" class="n"/><text x="128" y="128" class="t">3</text><rect x="290" y="110" width="36" height="36" rx="8" class="n"/><text x="308" y="128" class="t">2</text><rect x="60" y="180" width="36" height="36" rx="8" class="n"/><text x="78" y="198" class="t">7</text><rect x="160" y="180" width="36" height="36" rx="8" class="n"/><text x="178" y="198" class="t">4</text><rect x="290" y="180" width="36" height="36" rx="8" class="n"/><text x="308" y="198" class="t">5</text><rect x="20" y="228" width="46" height="30" rx="8" class="tag"/><text x="43" y="243" class="t">1</text><rect x="76" y="228" width="46" height="30" rx="8" class="tag"/><text x="99" y="243" class="t">3</text><rect x="132" y="228" width="46" height="30" rx="8" class="tag"/><text x="155" y="243" class="t">2</text><rect x="188" y="228" width="46" height="30" rx="8" class="tag"/><text x="211" y="243" class="t">7</text><rect x="244" y="228" width="46" height="30" rx="8" class="tag"/><text x="267" y="243" class="t">4</text><rect x="300" y="228" width="46" height="30" rx="8" class="tag"/><text x="323" y="243" class="t">5</text><text x="20" y="282" class="cap">Min-heap as a tree (top) and as an array (bottom). Children of index i are 2i+1 and 2i+2.</text></svg></div><h4>Worked example: In-order traversal and a heap</h4><pre><code>class T:
+    def __init__(self, v, l=None, r=None):
+        self.v, self.l, self.r = v, l, r
+
+def inorder(t, out):
+    if t:
+        inorder(t.l, out)
+        out.append(t.v)
+        inorder(t.r, out)
+    return out
+
+root = T(8, T(3, T(1), T(6)), T(10, None, T(14)))
+print(inorder(root, []))        # [1, 3, 6, 8, 10, 14]
+
+import heapq
+h = [5, 1, 4]
+heapq.heapify(h)                # min-heap, smallest at h[0]
+heapq.heappush(h, 2)
+print(heapq.heappop(h))         # 1</code></pre><p style="margin-top:10px">In-order traversal visits left, node, right, which yields sorted keys for a BST. Heap push and pop each take O(log n); reading the minimum takes O(1).</p><h4>Common pitfalls</h4><ul><li>Assuming a BST stays balanced after many inserts in sorted order (it becomes a chain)</li><li>Expecting a heap to be fully sorted; only the top element is guaranteed</li></ul><div class="done"><span style="color:var(--muted);font-size:.9rem">Mark when you have studied this topic (+20 XP)</span><button type="button">Mark studied</button></div></section><section id="t5" data-id="t5"><h3>6. Searching and sorting</h3><p>Binary search works on sorted data by checking the middle and discarding half the range each step, so it takes about log n steps. Merge sort splits and merges in O(n log n) and is stable. Quicksort is O(n log n) on average but O(n^2) in the worst case.</p><h4>Diagram</h4><div class="figure"><svg viewBox="0 0 380 230" role="img" aria-label="Binary search steps on a sorted array looking for 23" class="diag"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs><rect x="10" y="20" width="32" height="30" rx="8" class="n"/><text x="26" y="35" class="t">2</text><rect x="46" y="20" width="32" height="30" rx="8" class="n"/><text x="62" y="35" class="t">5</text><rect x="82" y="20" width="32" height="30" rx="8" class="n"/><text x="98" y="35" class="t">8</text><rect x="118" y="20" width="32" height="30" rx="8" class="n"/><text x="134" y="35" class="t">12</text><rect x="154" y="20" width="32" height="30" rx="8" class="hl"/><text x="170" y="35" class="t">16</text><rect x="190" y="20" width="32" height="30" rx="8" class="n"/><text x="206" y="35" class="t">23</text><rect x="226" y="20" width="32" height="30" rx="8" class="n"/><text x="242" y="35" class="t">38</text><rect x="262" y="20" width="32" height="30" rx="8" class="n"/><text x="278" y="35" class="t">56</text><rect x="298" y="20" width="32" height="30" rx="8" class="n"/><text x="314" y="35" class="t">72</text><rect x="334" y="20" width="32" height="30" rx="8" class="n"/><text x="350" y="35" class="t">91</text><text x="10" y="72" class="cap">lo=0 mid=4 hi=9: 16 < 23, so lo moves right</text><rect x="10" y="100" width="32" height="30" rx="8" class="n"/><text x="26" y="115" class="t">2</text><rect x="46" y="100" width="32" height="30" rx="8" class="n"/><text x="62" y="115" class="t">5</text><rect x="82" y="100" width="32" height="30" rx="8" class="n"/><text x="98" y="115" class="t">8</text><rect x="118" y="100" width="32" height="30" rx="8" class="n"/><text x="134" y="115" class="t">12</text><rect x="154" y="100" width="32" height="30" rx="8" class="n"/><text x="170" y="115" class="t">16</text><rect x="190" y="100" width="32" height="30" rx="8" class="n"/><text x="206" y="115" class="t">23</text><rect x="226" y="100" width="32" height="30" rx="8" class="n"/><text x="242" y="115" class="t">38</text><rect x="262" y="100" width="32" height="30" rx="8" class="hl"/><text x="278" y="115" class="t">56</text><rect x="298" y="100" width="32" height="30" rx="8" class="n"/><text x="314" y="115" class="t">72</text><rect x="334" y="100" width="32" height="30" rx="8" class="n"/><text x="350" y="115" class="t">91</text><text x="10" y="152" class="cap">lo=5 mid=7 hi=9: 56 > 23, so hi moves left</text><rect x="10" y="180" width="32" height="30" rx="8" class="n"/><text x="26" y="195" class="t">2</text><rect x="46" y="180" width="32" height="30" rx="8" class="n"/><text x="62" y="195" class="t">5</text><rect x="82" y="180" width="32" height="30" rx="8" class="n"/><text x="98" y="195" class="t">8</text><rect x="118" y="180" width="32" height="30" rx="8" class="n"/><text x="134" y="195" class="t">12</text><rect x="154" y="180" width="32" height="30" rx="8" class="n"/><text x="170" y="195" class="t">16</text><rect x="190" y="180" width="32" height="30" rx="8" class="hl"/><text x="206" y="195" class="t">23</text><rect x="226" y="180" width="32" height="30" rx="8" class="n"/><text x="242" y="195" class="t">38</text><rect x="262" y="180" width="32" height="30" rx="8" class="n"/><text x="278" y="195" class="t">56</text><rect x="298" y="180" width="32" height="30" rx="8" class="n"/><text x="314" y="195" class="t">72</text><rect x="334" y="180" width="32" height="30" rx="8" class="n"/><text x="350" y="195" class="t">91</text><text x="10" y="232" class="cap">lo=5 mid=5 hi=6: 23 found</text></svg></div><h4>Worked example: Binary search for 23</h4><pre><code>def bsearch(a, target):
+    lo, hi = 0, len(a) - 1
+    while lo &lt;= hi:
+        mid = (lo + hi) // 2
+        if a[mid] == target:
+            return mid
+        if a[mid] &lt; target:
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return -1
+
+print(bsearch([2, 5, 8, 12, 16, 23, 38, 56, 72, 91], 23))   # 5</code></pre><p style="margin-top:10px">The range shrinks from 10 to 4 to 1 elements in three steps. Each comparison halves the search space.</p><h4>Common pitfalls</h4><ul><li>Running binary search on unsorted data</li><li>Using (lo + hi) / 2 in languages where the sum can overflow (use lo + (hi - lo) // 2)</li></ul><div class="done"><span style="color:var(--muted);font-size:.9rem">Mark when you have studied this topic (+20 XP)</span><button type="button">Mark studied</button></div></section><section id="t6" data-id="t6"><h3>7. Graphs</h3><p>A graph is nodes and edges. Breadth-first search (BFS) explores level by level with a queue, so the first time it reaches a node gives the fewest edges from the start. Depth-first search (DFS) goes deep first with a stack or recursion. Track visited nodes so you do not loop forever.</p><h4>Diagram</h4><div class="figure"><svg viewBox="0 0 400 200" role="img" aria-label="Small graph with BFS levels from node A" class="diag"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs><line x1="78" y1="98" x2="178" y2="58" class="e"/><line x1="78" y1="98" x2="178" y2="138" class="e"/><line x1="178" y1="58" x2="288" y2="98" class="e"/><line x1="178" y1="138" x2="288" y2="98" class="e"/><line x1="288" y1="98" x2="378" y2="98" class="e"/><rect x="60" y="80" width="36" height="36" rx="8" class="hl"/><text x="78" y="98" class="t">A</text><rect x="160" y="40" width="36" height="36" rx="8" class="n"/><text x="178" y="58" class="t">B</text><rect x="160" y="120" width="36" height="36" rx="8" class="n"/><text x="178" y="138" class="t">C</text><rect x="270" y="80" width="36" height="36" rx="8" class="n"/><text x="288" y="98" class="t">D</text><rect x="360" y="80" width="36" height="36" rx="8" class="n"/><text x="378" y="98" class="t">E</text><text x="20" y="180" class="cap">BFS from A: level 0 = A, level 1 = B, C, level 2 = D, level 3 = E</text></svg></div><h4>Worked example: BFS for shortest edge counts</h4><pre><code>from collections import deque
+
+graph = {&quot;A&quot;: [&quot;B&quot;, &quot;C&quot;], &quot;B&quot;: [&quot;D&quot;], &quot;C&quot;: [&quot;D&quot;], &quot;D&quot;: [&quot;E&quot;], &quot;E&quot;: []}
+
+def bfs(start):
+    seen = {start}
+    q = deque([(start, 0)])
+    dist = {}
+    while q:
+        node, d = q.popleft()
+        dist[node] = d
+        for nb in graph[node]:
+            if nb not in seen:
+                seen.add(nb)
+                q.append((nb, d + 1))
+    return dist
+
+print(bfs(&quot;A&quot;))   # {&#x27;A&#x27;: 0, &#x27;B&#x27;: 1, &#x27;C&#x27;: 1, &#x27;D&#x27;: 2, &#x27;E&#x27;: 3}</code></pre><p style="margin-top:10px">Each node and edge is processed at most once, so BFS runs in O(V + E) time.</p><h4>Common pitfalls</h4><ul><li>Forgetting to mark nodes as seen, which causes infinite loops on cycles</li><li>Using BFS for weighted shortest paths (use Dijkstra when weights differ)</li></ul><div class="done"><span style="color:var(--muted);font-size:.9rem">Mark when you have studied this topic (+20 XP)</span><button type="button">Mark studied</button></div></section><section id="t7" data-id="t7"><h3>8. Dynamic programming</h3><p>Dynamic programming solves a problem by combining answers to smaller subproblems. Use it when subproblems repeat and the best answer is built from best answers to parts. Define the state, write the recurrence, fill the table in dependency order.</p><h4>Diagram</h4><div class="figure"><svg viewBox="0 0 380 110" role="img" aria-label="Coin change DP table for amounts 0 to 6" class="diag"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker></defs><text x="38" y="28" class="cap">0</text><rect x="20" y="36" width="40" height="36" rx="8" class="n"/><text x="40" y="54" class="t">0</text><text x="88" y="28" class="cap">1</text><rect x="70" y="36" width="40" height="36" rx="8" class="n"/><text x="90" y="54" class="t">1</text><text x="138" y="28" class="cap">2</text><rect x="120" y="36" width="40" height="36" rx="8" class="n"/><text x="140" y="54" class="t">2</text><text x="188" y="28" class="cap">3</text><rect x="170" y="36" width="40" height="36" rx="8" class="n"/><text x="190" y="54" class="t">1</text><text x="238" y="28" class="cap">4</text><rect x="220" y="36" width="40" height="36" rx="8" class="n"/><text x="240" y="54" class="t">1</text><text x="288" y="28" class="cap">5</text><rect x="270" y="36" width="40" height="36" rx="8" class="n"/><text x="290" y="54" class="t">2</text><text x="338" y="28" class="cap">6</text><rect x="320" y="36" width="40" height="36" rx="8" class="hl"/><text x="340" y="54" class="t">2</text><text x="20" y="100" class="cap">dp[amount] = 1 + min(dp[amount - coin]) over coins 1, 3, 4. dp[6] = 2 because 3 + 3.</text></svg></div><h4>Worked example: Minimum coins with denominations 1, 3 and 4</h4><pre><code>def min_coins(coins, amount):
+    INF = float(&#x27;inf&#x27;)
+    dp = [0] + [INF] * amount
+    for a in range(1, amount + 1):
+        for c in coins:
+            if c &lt;= a:
+                dp[a] = min(dp[a], dp[a - c] + 1)
+    return dp[amount] if dp[amount] != INF else -1
+
+print(min_coins([1, 3, 4], 6))   # 2  (3 + 3)</code></pre><p style="margin-top:10px">dp[a] stores the fewest coins for amount a. Each amount is computed once from smaller amounts, so the cost is O(amount * number of coins).</p><h4>Common pitfalls</h4><ul><li>Choosing a greedy rule (largest coin first) when it is not optimal for these denominations</li><li>Filling the table in the wrong order, so a value is used before it is computed</li></ul><div class="done"><span style="color:var(--muted);font-size:.9rem">Mark when you have studied this topic (+20 XP)</span><button type="button">Mark studied</button></div></section></main></div><main class="dsa" id="app" hidden></main><script>
+(function(){
+  var KEY = "know-v1";
+  function load(){ try { var s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && typeof s === "object") return {xp: Number(s.xp)||0, read: s.read||{}}; } catch(e){} return {xp:0, read:{}}; }
+  function save(s){ try { localStorage.setItem(KEY, JSON.stringify(s)); } catch(e){} }
+  var st = load();
+  document.querySelectorAll("section[data-id]").forEach(function(sec){
+    var id = sec.getAttribute("data-id");
+    var btn = sec.querySelector("button");
+    function paint(){ if (st.read[id]) { btn.disabled = true; btn.textContent = "Studied"; } }
+    paint();
+    btn.addEventListener("click", function(){
+      if (st.read[id]) return;
+      st.read[id] = true; st.xp += 20; save(st); paint();
+    });
+  });
+})();
+</script><script>
+(function(){
+  var TOPICS = [{"name": "Complexity", "qs": [{"q": "Time for binary search on a sorted array of n items?", "o": ["O(n)", "O(log n)", "O(n log n)", "O(1)"], "a": 1, "ex": "Each step halves the remaining range, so there are about log2(n) steps."}, {"q": "Worst case of quicksort with the first element as pivot on already-sorted input?", "o": ["O(n log n)", "O(n)", "O(n^2)", "O(log n)"], "a": 2, "ex": "Every partition is maximally unbalanced, giving n levels of O(n) work."}, {"q": "Worst-case extra memory for a recursive DFS on a graph with n nodes?", "o": ["O(1)", "O(log n)", "O(n)", "O(n^2)"], "a": 2, "ex": "A path-shaped graph can make the recursion stack hold all n nodes at once."}, {"q": "Cost of appending to a dynamic array, amortised over many appends?", "o": ["O(n) each time", "O(1) amortised", "O(log n) each time", "O(n log n) in total"], "a": 1, "ex": "Occasional resizes copy the array, but the cost spreads across the many cheap appends."}, {"q": "Which grows fastest as n increases?", "o": ["n^2", "n log n", "2^n", "n"], "a": 2, "ex": "Exponential growth eventually dominates polynomial and n log n growth."}, {"q": "Two independent nested loops, each running n times. Total time?", "o": ["O(n)", "O(2n)", "O(n^2)", "O(2^n)"], "a": 2, "ex": "n iterations of an inner loop that itself runs n times gives n * n."}, {"q": "Average lookup time in a well-sized hash table?", "o": ["O(1)", "O(log n)", "O(n)", "O(n log n)"], "a": 0, "ex": "With few collisions, a lookup touches a constant number of entries. The worst case is O(n)."}, {"q": "Best possible worst-case time for a comparison-based sort?", "o": ["O(n)", "O(n log n)", "O(n^2)", "O(log n)"], "a": 1, "ex": "Comparison sorts need Omega(n log n) comparisons in the worst case, and merge sort achieves it."}]}, {"name": "Arrays and strings", "qs": [{"q": "Find two numbers in a sorted array that sum to a target. Best approach?", "o": ["O(n^2) nested loops only", "O(n) with two pointers", "O(log n) with binary search", "O(1) with an index lookup"], "a": 1, "ex": "Move the left pointer up or the right pointer down depending on whether the sum is too small or too large."}, {"q": "Reverse an array in place. Extra space needed?", "o": ["O(n)", "O(1)", "O(log n)", "O(n^2)"], "a": 1, "ex": "Swap symmetric elements with two indices, so no copy of the array is needed."}, {"q": "Longest subarray with sum at most k, when all values are positive. Which technique fits?", "o": ["Sliding window", "Topological sort", "Union-find", "Heap"], "a": 0, "ex": "Positive values let you grow the window on the right and shrink it on the left monotonically."}, {"q": "Maximum sum of a contiguous subarray?", "o": ["Kadane's algorithm", "Dijkstra's algorithm", "Bubble sort", "Trie traversal"], "a": 0, "ex": "Kadane's algorithm keeps the best sum ending at each position in one O(n) pass."}, {"q": "Why can building a string with repeated concatenation in a loop be slow in some languages?", "o": ["Strings are mutable, so concatenation is free", "Each concatenation may copy the whole string, giving quadratic time", "Strings cannot be concatenated", "It stores every character in a hash table"], "a": 1, "ex": "Immutable strings copy on each concatenation. Use a list or builder and join once at the end."}, {"q": "Fastest common O(n) approach to check if two strings are anagrams, for a fixed alphabet?", "o": ["Compare with nested loops", "Count character frequencies", "Reverse both strings", "Sort them with bubble sort"], "a": 1, "ex": "Count characters in one string and subtract for the other, then check that every count is zero."}, {"q": "Rotate an array in place by k positions in O(n) time and O(1) extra space. Which method?", "o": ["Three reversals", "Insert into a new list", "Recurse once per element", "Shuffle randomly"], "a": 0, "ex": "Reverse the whole array, then reverse the two parts, to get the rotation with no extra storage."}, {"q": "Check whether an array contains a duplicate, in O(n) average time?", "o": ["Sort it and do nothing else", "Use a hash set", "Use a stack", "Run depth-first search"], "a": 1, "ex": "Insert each value into a set and stop as soon as one is already present."}]}, {"name": "Hashing", "qs": [{"q": "Two keys map to the same bucket. Standard ways to handle this?", "o": ["Chaining or open addressing", "Silently dropping one key", "Keeping only the first key forever", "Sorting the keys"], "a": 0, "ex": "Chaining stores a list per bucket, and open addressing probes for the next free slot."}, {"q": "Why resize a hash table as it fills?", "o": ["To keep the load factor low so operations stay near O(1)", "To reduce the number of keys", "To change the hash function output format", "To make keys sorted"], "a": 0, "ex": "A high load factor produces long chains or long probe sequences, so resizing restores fast lookups."}, {"q": "Which property must a hash function have for correct lookups?", "o": ["Equal keys must produce equal hashes", "Every hash must be unique", "Hashes must be negative", "Hashes must be reversible"], "a": 0, "ex": "Otherwise a key stored under one hash would never be found when searched again."}, {"q": "Count element frequencies in an array in O(n) average time. Which structure?", "o": ["Hash map", "Binary heap", "Segment tree", "Trie"], "a": 0, "ex": "Map each value to a count and increment it in one pass."}, {"q": "Two-sum in one pass using a hash map. Time complexity?", "o": ["O(n)", "O(n^2)", "O(log n)", "O(n log n)"], "a": 0, "ex": "For each value, check whether its complement is already stored, which takes O(1) on average."}, {"q": "Are keys in a hash map guaranteed to come out in sorted order?", "o": ["Yes, always", "No, iteration order is not sorted by key", "Only for integer keys", "Only if inserted in order"], "a": 1, "ex": "Hash maps order by bucket or insertion, not by key value, so sort explicitly when you need order."}, {"q": "Which structure gives average O(1) membership tests?", "o": ["Hash set", "Linked list", "Sorted array with linear search", "Stack"], "a": 0, "ex": "A hash set checks membership by hashing the value directly to its bucket."}, {"q": "A Bloom filter can make which kind of error?", "o": ["False positives but no false negatives", "False negatives but no false positives", "No errors at all", "Random deletions"], "a": 0, "ex": "It can say an item is present when it is not, but never says an inserted item is absent."}]}, {"name": "Linked lists, stacks and queues", "qs": [{"q": "Reverse a singly linked list iteratively. Time and space?", "o": ["O(n) time, O(1) extra space", "O(n^2) time", "O(n) extra space", "O(log n) time"], "a": 0, "ex": "Walk the list once, re-pointing each node to the previous one, with three pointers."}, {"q": "Detect a cycle in a linked list with O(1) extra space?", "o": ["Floyd's tortoise and hare", "Dijkstra's algorithm", "Kruskal's algorithm", "Binary search"], "a": 0, "ex": "A fast and slow pointer meet inside the cycle if one exists."}, {"q": "Checking balanced parentheses. Which structure?", "o": ["Stack", "Queue", "Heap", "Trie"], "a": 0, "ex": "Push opening brackets and pop on each closing bracket, checking that they match."}, {"q": "Breadth-first search uses which structure?", "o": ["Queue", "Stack only", "Min-heap", "Hash map"], "a": 0, "ex": "A FIFO queue visits nodes level by level."}, {"q": "Time to fetch the k-th element of a singly linked list?", "o": ["O(1)", "O(k)", "O(log k)", "O(n^2)"], "a": 1, "ex": "Linked lists have no random access, so you walk k nodes from the head."}, {"q": "Next greater element for every position in an array. Typical structure?", "o": ["Monotonic stack", "Binary heap", "Union-find", "Trie"], "a": 0, "ex": "A stack of indices with decreasing values resolves each element once, in O(n) total."}, {"q": "Find the middle node of a linked list in one pass?", "o": ["Slow pointer moves one step while fast moves two", "Sort the nodes first", "Convert to an array of size two", "Recurse to depth n squared"], "a": 0, "ex": "When the fast pointer reaches the end, the slow pointer is at the middle."}, {"q": "Which structure supports O(1) insertion and removal at both ends?", "o": ["Deque", "Binary search tree", "Hash map", "Adjacency matrix"], "a": 0, "ex": "A double-ended queue supports push and pop at the front and back."}]}, {"name": "Trees and heaps", "qs": [{"q": "Search in a fully skewed (degenerate) binary search tree?", "o": ["O(1)", "O(log n)", "O(n)", "O(n log n)"], "a": 2, "ex": "A skewed tree is a chain, so the search may visit every node."}, {"q": "In-order traversal of a binary search tree visits keys in which order?", "o": ["Sorted ascending order", "Random order", "Level order", "Reverse insertion order"], "a": 0, "ex": "Left subtree, node, right subtree yields keys in increasing order for a BST."}, {"q": "Level-order traversal of a tree uses which structure?", "o": ["Queue", "Stack", "Heap", "Set"], "a": 0, "ex": "Enqueue the children of each node so nodes are processed level by level."}, {"q": "Height of a balanced binary tree with n nodes?", "o": ["O(log n)", "O(n)", "O(n^2)", "O(1)"], "a": 0, "ex": "A balanced tree halves its remaining size at each level."}, {"q": "Get the minimum from a min-heap?", "o": ["O(1)", "O(log n)", "O(n)", "O(n log n)"], "a": 0, "ex": "The minimum is always at the root, so reading it is constant time."}, {"q": "Insert into a binary heap of n items?", "o": ["O(1)", "O(log n)", "O(n)", "O(n^2)"], "a": 1, "ex": "The new element sifts up along one root-to-leaf path of height log n."}, {"q": "Keep the k largest values from a stream using a heap. Which structure?", "o": ["Min-heap of size k", "Max-heap of all values", "Sorted linked list", "Trie"], "a": 0, "ex": "Keep at most k items. If a new value beats the smallest kept, replace it."}, {"q": "In a binary search tree, how is the lowest common ancestor of two keys found?", "o": ["Walk down from the root while both keys fall on the same side", "Scan every node", "Sort all keys", "Use a hash set only"], "a": 0, "ex": "The first node where the two keys split on either side is the lowest common ancestor."}]}, {"name": "Searching and sorting", "qs": [{"q": "Binary search requires the input to be?", "o": ["Sorted", "Unique", "Positive", "Stored as a linked list"], "a": 0, "ex": "Binary search relies on order to discard half the range at each step."}, {"q": "Which sort is stable with a guaranteed O(n log n) worst case?", "o": ["Merge sort", "Heap sort", "Quicksort in its worst case", "Selection sort"], "a": 0, "ex": "Merge sort keeps equal elements in their original order and always splits evenly."}, {"q": "Find the k-th smallest element in linear time on average?", "o": ["Quickselect", "Bubble sort", "Insertion sort", "Two full scans of a linked list"], "a": 0, "ex": "Quickselect partitions around a pivot and recurses on one side only."}, {"q": "Insertion sort on an almost-sorted array runs in about what time?", "o": ["O(n)", "O(n^2)", "O(n log n)", "O(2^n)"], "a": 0, "ex": "Each element needs only a few shifts, so the total work is close to linear."}, {"q": "Counting sort is efficient when?", "o": ["Keys are integers in a small known range", "Keys are long strings of unknown length", "The data is a graph", "The data arrives as an unbounded stream"], "a": 0, "ex": "Counting sort's work depends on the size of the key range, so it suits small bounded integers."}, {"q": "Find the first index of a target in a sorted array that contains duplicates?", "o": ["Binary search for the lower bound", "Scan from the end", "Hash the array", "Use a stack"], "a": 0, "ex": "Keep searching left after each match to find the earliest occurrence."}, {"q": "Bubble sort's average running time?", "o": ["O(n^2)", "O(n log n)", "O(n)", "O(log n)"], "a": 0, "ex": "It makes about n passes, each comparing neighbours across the array."}, {"q": "A comparator used by a comparison sort should return what?", "o": ["A negative, zero or positive value that orders two items", "A boolean only", "A hash of each item", "The index of the item"], "a": 0, "ex": "The sign of the result tells the sort which item goes first."}]}, {"name": "Graphs", "qs": [{"q": "Shortest path in an unweighted graph?", "o": ["Breadth-first search", "Depth-first search", "Topological sort", "Binary search"], "a": 0, "ex": "BFS explores by number of edges, so the first time it reaches a node gives the shortest distance."}, {"q": "Topological sort applies to which kind of graph?", "o": ["Directed acyclic graph", "Any undirected graph", "Complete graphs only", "Trees with cycles"], "a": 0, "ex": "A topological order exists only when the directed graph has no cycles."}, {"q": "Dijkstra's algorithm breaks down with what?", "o": ["Negative edge weights", "A large number of vertices", "Dense graphs", "Cycles in the graph"], "a": 0, "ex": "A negative edge can make a settled node's distance wrong. Cycles themselves are fine."}, {"q": "Which structure answers whether two nodes are in the same connected group?", "o": ["Union-find (disjoint set)", "Heap", "Trie", "Stack"], "a": 0, "ex": "Union-find merges groups and checks membership with near-constant time per operation."}, {"q": "Space used by an adjacency list?", "o": ["O(V + E)", "O(V^2)", "O(E^2)", "O(1)"], "a": 0, "ex": "It stores each vertex once and each edge once per direction it is listed."}, {"q": "Detect a cycle in an undirected graph. Which approaches work?", "o": ["DFS or union-find", "Sorting only", "Dijkstra only", "Binary search only"], "a": 0, "ex": "A DFS that finds an edge to a visited node that is not its parent, or union-find, reveals a cycle."}, {"q": "Count connected components of an undirected graph?", "o": ["Start a DFS or BFS from each unvisited node and count the starts", "Sort vertices by degree", "Run Dijkstra from every node", "Compute a single shortest path"], "a": 0, "ex": "Each new search that starts from an unvisited node marks one new component."}, {"q": "Which algorithm builds a minimum spanning tree from sorted edges using union-find?", "o": ["Kruskal's algorithm", "Floyd-Warshall", "Bellman-Ford", "Prim's with an array only"], "a": 0, "ex": "Kruskal adds the cheapest edge that does not form a cycle, which union-find checks."}]}, {"name": "Dynamic programming", "qs": [{"q": "Naive recursive Fibonacci compared with memoised Fibonacci?", "o": ["Exponential versus linear time", "Both linear", "Both exponential", "Memoised is exponential"], "a": 0, "ex": "Memoisation stores each subproblem once, so each value is computed only once."}, {"q": "Which two properties suggest that dynamic programming fits a problem?", "o": ["Overlapping subproblems and optimal substructure", "Sorted input and unique values", "Negative weights and cycles", "Random choices and no state"], "a": 0, "ex": "Overlap means subproblems repeat, and optimal substructure means optimal answers combine from optimal parts."}, {"q": "Minimum coins to make an amount from given denominations. Typical approach?", "o": ["Bottom-up DP over amounts", "Always pick the largest coin", "Binary search on the coins", "Random sampling"], "a": 0, "ex": "dp[a] = 1 + min(dp[a - c]) over coins c. Greedy is not always optimal for arbitrary denominations."}, {"q": "Longest common subsequence of strings of length m and n. Standard time?", "o": ["O(m * n)", "O(m + n)", "O(2^(m + n))", "O(log m)"], "a": 0, "ex": "The DP table has m * n cells, each filled in constant time."}, {"q": "Why is greedy by value-to-weight ratio not always optimal for 0/1 knapsack?", "o": ["Items can be taken only whole, so the best fraction can be wasted", "It always is optimal", "Knapsack has no weights", "It is equal to sorting"], "a": 0, "ex": "Fractional knapsack allows splitting items; 0/1 does not, so greedy can leave room unused."}, {"q": "Ways to climb n stairs taking 1 or 2 steps at a time follow which recurrence?", "o": ["ways(n) = ways(n-1) + ways(n-2)", "ways(n) = n!", "ways(n) = 2^n", "ways(n) = 2 * ways(n-1)"], "a": 0, "ex": "The last move is either a 1-step or a 2-step, which gives the Fibonacci recurrence."}, {"q": "How does bottom-up tabulation differ from memoisation?", "o": ["It fills a table iteratively, without recursion", "It never stores results", "It only works on trees", "It needs exponential space"], "a": 0, "ex": "Tabulation computes subproblems in dependency order, so there is no recursion stack to manage."}, {"q": "Best standard time for the longest increasing subsequence?", "o": ["O(n log n)", "O(n^3)", "O(n)", "O(2^n)"], "a": 0, "ex": "The classic O(n^2) DP can be improved to O(n log n) with patience-sorting style binary searches."}]}];
+  var KEY = "dsa-v1";
+  var app = document.getElementById("app");
+  var state = load();
+  function load(){
+    var d = {xp:0, read:{}, best:{}};
+    try { var s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && typeof s === "object") { d.xp = Number(s.xp)||0; d.read = s.read||{}; d.best = s.best||{}; } } catch(e){}
+    return d;
+  }
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
+  function el(tag, cls, text){ var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function answeredIn(t){ var c = 0; for (var j=0;j<TOPICS[t].qs.length;j++){ if (state.read[t+"-"+j]) c++; } return c; }
+  function totalAnswered(){ return Object.keys(state.read).length; }
+  function totalQ(){ var c=0; TOPICS.forEach(function(t){ c += t.qs.length; }); return c; }
+
+  function header(){
+    var h = el("div","");
+    h.appendChild(el("h2","", "DSA Interview Quest"));
+    h.appendChild(el("p","sub", "Original data-structures and algorithms interview questions. Answer, read the explanation, and earn XP. Progress saves in this browser."));
+    var hud = el("div","hud");
+    hud.appendChild(el("span","", "XP ")); hud.lastChild.appendChild(el("b","", String(state.xp)));
+    hud.appendChild(el("span","", "Answered ")); hud.lastChild.appendChild(el("b","", totalAnswered()+" / "+totalQ()));
+    h.appendChild(hud);
+    return h;
+  }
+
+  function home(){
+    app.textContent = "";
+    app.appendChild(header());
+    TOPICS.forEach(function(t, i){
+      var p = el("div","panel");
+      var row = el("div","topic");
+      var info = el("div","");
+      info.appendChild(el("h3","", t.name));
+      var best = state.best[i];
+      info.appendChild(el("small","", answeredIn(i)+"/"+t.qs.length+" answered"+(best!=null ? " · best "+best+"/"+t.qs.length : "")));
+      row.appendChild(info);
+      var b = el("button","primary","Start");
+      b.type = "button";
+      b.addEventListener("click", function(){ start(i); });
+      row.appendChild(b);
+      p.appendChild(row);
+      app.appendChild(p);
+    });
+    var f = el("div","foot");
+    var r = el("button","ghost","Reset progress");
+    r.type = "button";
+    r.addEventListener("click", function(){
+      if (window.confirm && !window.confirm("Reset all DSA progress in this browser?")) return;
+      state = {xp:0, read:{}, best:{}}; save(); home();
+    });
+    f.appendChild(r);
+    app.appendChild(f);
+  }
+
+  var session = null;
+  function start(t){
+    session = {t:t, idx:0, score:0, done:false};
+    show();
+  }
+
+  function show(){
+    var t = TOPICS[session.t], q = t.qs[session.idx];
+    app.textContent = "";
+    var top = el("div","row");
+    var back = el("button","ghost","Topics"); back.type="button";
+    back.addEventListener("click", function(){ session=null; home(); });
+    top.appendChild(back);
+    top.appendChild(el("span","meta", t.name+" · "+(session.idx+1)+" / "+t.qs.length));
+    app.appendChild(top);
+    var bar = el("div","bar"); var fill = el("span",""); fill.style.width = Math.round(session.idx / t.qs.length * 100) + "%"; bar.appendChild(fill); app.appendChild(bar);
+
+    var p = el("div","panel");
+    p.appendChild(el("div","q", q.q));
+    var answered = false;
+    var exp = el("div","exp"); exp.hidden = true;
+    var opts = [];
+    q.o.forEach(function(text, k){
+      var b = el("button","opt", text);
+      b.type = "button";
+      b.addEventListener("click", function(){
+        if (answered) return;
+        answered = true;
+        var key = session.t+"-"+session.idx;
+        var correct = (k === q.a);
+        opts.forEach(function(x, m){ x.disabled = true; if (m === q.a) x.classList.add("right"); });
+        if (!correct) b.classList.add("wrong");
+        if (correct) session.score++;
+        if (!state.read[key]) { state.read[key] = true; if (correct) state.xp += 10; }
+        save();
+        exp.textContent = (correct ? "Correct. " : "Not quite. ") + q.ex;
+        exp.hidden = false;
+        next.disabled = false;
+      });
+      opts.push(b); p.appendChild(b);
+    });
+    p.appendChild(exp);
+    var next = el("button","primary", session.idx + 1 < t.qs.length ? "Next question" : "See results");
+    next.type = "button"; next.disabled = true;
+    next.addEventListener("click", function(){
+      if (session.idx + 1 < t.qs.length) { session.idx++; show(); } else { finish(); }
+    });
+    var r2 = el("div","row"); r2.appendChild(next); p.appendChild(r2);
+    app.appendChild(p);
+  }
+
+  function finish(){
+    var t = TOPICS[session.t];
+    var prev = state.best[session.t];
+    if (prev == null || session.score > prev) state.best[session.t] = session.score;
+    save();
+    app.textContent = "";
+    var p = el("div","panel");
+    p.appendChild(el("div","meta", "Topic complete"));
+    p.appendChild(el("h2","", t.name+": "+session.score+" / "+t.qs.length));
+    p.appendChild(el("p","sub", session.score === t.qs.length ? "Perfect round." : "Review the explanations above and try again to improve your best."));
+    var row = el("div","row");
+    var again = el("button","primary","Retry topic"); again.type="button";
+    again.addEventListener("click", function(){ start(session.t); });
+    var list = el("button","ghost","All topics"); list.type="button";
+    list.addEventListener("click", function(){ session=null; home(); });
+    row.appendChild(again); row.appendChild(list); p.appendChild(row);
+    app.appendChild(p);
+  }
+
+  home();
+})();
+</script><script>(function(){var tabs=document.querySelectorAll(".tabs2 button");var learn=document.getElementById("learn"),app=document.getElementById("app");function go(t){learn.hidden=(t!=="learn");app.hidden=(t!=="practice");for(var i=0;i<tabs.length;i++){tabs[i].setAttribute("aria-selected",String(tabs[i].getAttribute("data-tab")===t));}window.scrollTo(0,0);}for(var i=0;i<tabs.length;i++){(function(b){b.addEventListener("click",function(){go(b.getAttribute("data-tab"));});})(tabs[i]);}})();</script></body></html>

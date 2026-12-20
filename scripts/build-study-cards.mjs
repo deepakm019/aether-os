@@ -15,6 +15,7 @@ const studyHtml = fs.readFileSync(path.join(root, 'study.html'), 'utf8');
 const gamesLine = studyHtml.split('\n').find(l => l.includes('var GAMES = '));
 if (!gamesLine) throw new Error('GAMES not found in study.html');
 const GAMES = vm.runInNewContext('(' + gamesLine.trim().replace(/^var GAMES = /, '').replace(/;\s*$/, '') + ')', {});
+for (const key of Object.keys(GAMES)) GAMES[key].doc = fs.readFileSync(path.join(root, GAMES[key].docUrl), 'utf8');
 
 // Read a balanced [...] or {...} literal that follows "var NAME =" inside a module document.
 function grab(src, start) {
