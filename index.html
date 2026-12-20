@@ -7562,7 +7562,7 @@ function drawWindLeaf(ctx,p,alpha){
 }
 function drawTsushimaLeaves(ctx,W,H,t,k){
  // Wind Leaves: a dark green forest-floor backdrop, leaves that flip and tumble in gusts, and pale streaks in the stronger gusts.
- const n=Math.min(420,Math.max(90,Math.round(W*H/2400*(ambientStrength()/45))));
+ const n=Math.min(352,Math.max(62,Math.round(W*H/3455*(ambientStrength()/45))));
  if(!__windLeaves||__windLeaves.n!==n||__windLeaves.W!==W||__windLeaves.H!==H){
   __windLeaves={n,W,H,p:[]};for(let i=0;i<n;i++)__windLeaves.p.push(windLeafNew(W,H,true));
  }
@@ -7572,7 +7572,7 @@ function drawTsushimaLeaves(ctx,W,H,t,k){
  ctx.lineCap='round';
  for(let j=0;j<14;j++){
   const len=60+(j*37%90),sx=((t*(90+j*7)*gust+j*211)%(W+len*2))-len,sy=(j*131.7)%H;
-  ctx.strokeStyle=`rgba(190,214,160,${.06+.1*gust})`;ctx.lineWidth=.8;
+  ctx.strokeStyle=`rgba(190,214,160,${.033+.066*gust})`;ctx.lineWidth=.8;
   ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+len,sy-len*.05);ctx.stroke();
  }
  for(const p of __windLeaves.p){
@@ -7580,7 +7580,7 @@ function drawTsushimaLeaves(ctx,W,H,t,k){
   p.y+=(Math.sin(t*1.6+p.bob)*.6+p.sp*6*p.depth)*k;
   p.rot+=p.vr*k*(.4+gust);p.flip+=p.vf*k;
   if(p.x>W+30||p.y>H+20){const q=windLeafNew(W,H,false);Object.assign(p,q);p.y=Math.random()*H*.9}
-  drawWindLeaf(ctx,p,Math.min(1,.7+.3*p.depth));
+  drawWindLeaf(ctx,p,Math.min(1,(.4+.5*p.depth)*1.1));
  }
 }
 
