@@ -594,7 +594,7 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
     if (!b) return;
     if (!CARDS || !modInfo(id)) { b.hidden = true; return; }
     b.hidden = false;
-    var due = dueCount(modCards(id)); b.textContent = due ? "Cards · " + due + " due" : "Cards"; b.title = "Flashcards for this module";
+    var due = dueCount(modCards(id)); b.textContent = due ? "Flashcards · " + due : "Flashcards"; b.title = "Flashcards for this module, " + due + " due";
     b.onclick = function(){ openModule(id); };
   }
   function cardsBtn(id){
