@@ -412,16 +412,20 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
     window.scrollTo(0, 0);
   }
   // Each module is its own file, loaded only when it is opened.
+  function stateDoc(message){
+    return '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:transparent;font:17px/1.5 system-ui,-apple-system,sans-serif;color:#888}body{padding:28px 20px}</style></head><body>' + message + '</body></html>';
+  }
   function loadDoc(id){
     frame.style.height = "360px";
-    fetch(GAMES[id].docUrl).then(function(r){
+    frame.srcdoc = stateDoc("Loading module...");
+    fetch(GAMES[id].docUrl, { cache: "no-cache" }).then(function(r){
       if (!r.ok) throw new Error("status " + r.status);
       return r.text();
     }).then(function(text){
       if (currentId !== id) return;
       frame.srcdoc = withStore(text);
     }).catch(function(){
-      if (currentId === id) setNotice("This module could not be loaded. Check your connection, then try again.");
+      if (currentId === id) frame.srcdoc = stateDoc("This module could not be loaded. Check your connection, then go back and open it again.");
     });
     // Keep the frame as tall as its content so the page scrolls once, not inside the frame.
     clearInterval(frame._poll);
