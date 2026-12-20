@@ -1,4 +1,4 @@
-const CACHE_NAME = 'astralsurge-os-v5.199';
+const CACHE_NAME = 'astralsurge-os-v5.200';
 const APP_SHELL = [
     new URL('./', self.location.href).href,
     new URL('./index.html', self.location.href).href,
@@ -44,7 +44,27 @@ self.addEventListener('fetch', event => {
         requestUrl.origin !== self.location.origin ||
         !CACHEABLE_URLS.has(requestUrl.href)) return;
 
+    const isPage = request.mode === 'navigate' || /\.(html|json)$/.test(requestUrl.pathname) || requestUrl.pathname.endsWith('/');
     event.respondWith((async () => {
+        // Pages and data are network-first so an update reaches the phone on the next load; the cache is the offline fallback.
+        if (isPage) {
+            try {
+                const fresh = await fetch(request);
+                if (fresh.ok && fresh.type === 'basic') {
+                    const cache = await caches.open(CACHE_NAME);
+                    await cache.put(request, fresh.clone());
+                }
+                return fresh;
+            } catch (error) {
+                const stored = await caches.match(request);
+                if (stored) return stored;
+                if (request.mode === 'navigate') {
+                    const offlinePage = await caches.match(OFFLINE_PAGE);
+                    if (offlinePage) return offlinePage;
+                }
+                throw error;
+            }
+        }
         const cached = await caches.match(request);
         if (cached) return cached;
 
