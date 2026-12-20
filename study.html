@@ -594,6 +594,17 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
     cardsView.innerHTML = '<div class="fc-wrap">' + html + '</div>';
   }
   function openModule(id){
+    if (!CARDS) {
+      // The cards data may still be loading (common on a cold start from the home screen): show a loading line and open once it arrives.
+      home.hidden = true; viewer.hidden = true; cardsView.hidden = false;
+      cardsView.innerHTML = '<div class="fc-empty">Loading flashcards...</div>';
+      safe(function(){ if (location.hash !== "#cards/" + id) history.pushState(null, "", "#cards/" + id); });
+      window.scrollTo(0, 0);
+      loadCards().then(function(){ openModule(id); }, function(){
+        cardsView.innerHTML = '<div class="fc-empty">Flashcards could not be loaded. Check your connection, then reload.</div>';
+      });
+      return;
+    }
     if (!modInfo(id)) { showHome(); return; }
     if (fc.mod !== id) { fc.mod = id; fc.kinds = allKinds(); fc.browse = ""; fc.browseKind = ""; fc.limit = 60; fc.openRow = null; }
     fc.mode = "module";
