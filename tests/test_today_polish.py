@@ -72,9 +72,11 @@ def run():
         check("check-in buttons start below the header divider", gap >= 12, f"gap={gap}")
 
         # Morning priorities: each row has Subtasks beside Focus.
+        page.evaluate("() => { const d=document.querySelector('details.today-more'); if (d) d.open = true; }")
         page.click("button[onclick*='morningWizard']")
         page.wait_for_selector("#modal form")
         page.evaluate("() => document.querySelector('#modal form').requestSubmit()")
+        page.evaluate("() => { const d=document.querySelector('details.today-more'); if (d) d.open = true; }")
         page.wait_for_selector(".plan-priority")
         rows = page.locator(".plan-priority")
         check("each priority has a Subtasks button",

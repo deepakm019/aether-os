@@ -33,6 +33,7 @@ def run():
         page.wait_for_timeout(250)
 
         # #12 Copy summary writes the Top 3 text to the clipboard.
+        page.evaluate("() => { const d=document.querySelector('details.today-more'); if (d) d.open = true; }")
         page.get_by_role("button", name="Copy summary", exact=True).click()
         page.wait_for_timeout(300)
         clip = page.evaluate("() => navigator.clipboard.readText()")

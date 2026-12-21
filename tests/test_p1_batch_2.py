@@ -45,6 +45,7 @@ def run():
         check("bills section shows rows or the empty message", empty_or_rows >= 1)
 
         # #11 Quick expense from Today
+        page.evaluate("() => { const d=document.querySelector('details.today-more'); if (d) d.open = true; }")
         page.get_by_role("button", name="Add expense", exact=True).first.click()
         page.wait_for_timeout(300)
         check("Add expense opens the expense form", page.locator("#modal input[name=amount]").count() == 1)
