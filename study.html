@@ -273,7 +273,8 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
     "table{display:block;overflow-x:auto;max-width:100%}img,svg{max-width:100%;height:auto}" +
     ".tabs,.tabs2,.agx-tabs{position:sticky!important;top:0!important;z-index:5;margin:0 0 14px!important;flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none;background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:14px!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:6px!important;gap:6px!important}" +
     ".tabs::-webkit-scrollbar,.tabs2::-webkit-scrollbar,.agx-tabs::-webkit-scrollbar{display:none}.tabs button,.tabs2 button,.agx-tabs button{min-height:42px;flex:0 0 auto;white-space:nowrap}" +
-    "@media (max-width:700px){.stats-collapse{margin:0 0 12px}.stats-collapse>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-family:var(--mono);font-size:14px;color:var(--muted)}.stats-collapse>summary::-webkit-details-marker{display:none}.stats-collapse>summary::after{content:\"\\25BE\";margin-left:auto}.stats-collapse[open]>summary{margin-bottom:10px}.stats-collapse[open]>summary::after{content:\"\\25B4\"}}";
+    "@media (max-width:700px){:has(> .stats-collapse){margin:0 0 8px!important;padding-top:0!important;padding-bottom:0!important;text-align:left!important;align-items:stretch!important}.stats-collapse{width:100%;align-self:stretch;margin:0 0 12px;text-align:left}.stats-collapse>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-family:var(--mono);font-size:14px;color:var(--muted)}.stats-collapse>summary::-webkit-details-marker{display:none}.stats-collapse>summary::after{content:\"\\25BE\";margin-left:auto}.stats-collapse[open]>summary{margin-bottom:10px}.stats-collapse[open]>summary::after{content:\"\\25B4\"}}" +
+    "@media (max-width:700px){#tab-today .qcard{padding:12px 14px}#tab-today .qcard>.row{flex-wrap:nowrap;gap:8px;min-width:0}#tab-today .qcard .label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:11px}#tab-today .qcard>.row .mono{white-space:nowrap;flex:0 0 auto}#tab-today .qcard h2{font-size:1.15rem;line-height:1.25;margin:6px 0 0!important}#tab-today .qcard>p.muted{display:none}#tab-today .opt{min-height:44px;padding:9px 12px;margin-top:6px}#tab-today .opt .k{width:22px}#tab-today .qcard .btn{min-height:40px}}";
   // Runs inside each game frame on phones only. Finds the progress panel near the top (the smallest
   // element that holds Level, XP and Streak together) and folds it into a <details> whose summary
   // keeps the key numbers visible. Tap to open the full panel. Modules keep their own markup.
@@ -286,7 +287,7 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
         if (e.closest("details") || e.tagName === "SCRIPT" || e.tagName === "STYLE") return;
         var t = e.textContent || "";
         if (t.length < 20 || t.length > 420) return;
-        if (!/level/i.test(t) || !/\bxp\b/i.test(t) || !/streak/i.test(t)) return;
+        if (!/level/i.test(t) || !/streak/i.test(t)) return;
         if (!/level[\s\S]{0,20}?\d/i.test(t) || !/streak[\s\S]{0,12}?\d/i.test(t)) return; // numbers present: skips explanatory text
         if (e.getBoundingClientRect().top > window.innerHeight * 1.5) return;
         if (!best || t.length < best.textContent.length) best = e;
@@ -298,7 +299,14 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
       var label = "Level " + lv[1] + (xp ? " \u00b7 XP " + xp[1] : "") + " \u00b7 Streak " + st[1];
       var d = document.createElement("details"); d.className = "stats-collapse";
       var sm = document.createElement("summary"); sm.textContent = label; d.appendChild(sm);
-      best.parentNode.insertBefore(d, best); d.appendChild(best);
+      // Short intro text above the panel goes into the same fold, so the first screen starts with the content.
+      var lead = [], prev = best.previousElementSibling;
+      while (prev && lead.length < 3 && prev.textContent.length <= 400 && !prev.querySelector("button,input,select,textarea,nav,canvas,svg,table") && !/^(NAV|BUTTON|INPUT|SELECT|TABLE|SCRIPT|STYLE)$/.test(prev.tagName)) {
+        lead.unshift(prev); prev = prev.previousElementSibling;
+      }
+      best.parentNode.insertBefore(d, lead.length ? lead[0] : best);
+      lead.forEach(function(el){ d.appendChild(el); });
+      d.appendChild(best);
       return true;
     }
     var tries = 0;

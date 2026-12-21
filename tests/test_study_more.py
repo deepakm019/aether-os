@@ -51,3 +51,23 @@ def test_phone_module_folds_progress_panel_and_keeps_tabs_in_one_row(app_server)
         assert "Level" in summary.inner_text() and "Streak" in summary.inner_text()
         assert not errors, errors
         browser.close()
+
+
+def test_phone_today_question_answers_in_one_tap(app_server):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        page = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True).new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(app_server.rsplit("/", 1)[0] + "/study.html", wait_until="load")
+        page.wait_for_timeout(500)
+        page.click("[data-open='sdq']")
+        page.wait_for_timeout(1200)
+        frame = page.frame_locator("#frame")
+        question = frame.locator("#tab-today .qcard")
+        assert question.is_visible()
+        assert question.bounding_box()["y"] < 260, "the daily question should start near the top of the screen"
+        frame.locator("#tab-today .opt").first.click()
+        frame.locator("#tab-today .opt.right, #tab-today .opt.wrong").first.wait_for(timeout=3000)
+        assert not errors, errors
+        browser.close()
