@@ -8842,7 +8842,7 @@ const lists=state.packing||[],mine=state.packTemplates||[];
 const cards=lists.map(p=>{const done=p.items.filter(i=>i.done).length;return `<button type="button" class="deck-tile" style="--deck:var(--accent)" onclick="openPack('${p.id}')"><b>${esc(p.name)}</b><span>${done} of ${p.items.length} packed</span></button>`}).join('');
 const opts=packTemplateList().map(t=>`<option value="${esc(t.key)}">${esc(t.name)}${t.starter?'':' (mine)'}</option>`).join('');
 return `<div class="page"><div class="eyebrow">Travel</div><div class="h1">Pack without starting from zero.</div><div class="lead">Start a trip list from a template, then tick items off as you pack. Your own templates sit beside the starters.</div><section class="section panel pad"><div class="panel-header"><h2>New trip list</h2><small>copies the template into the trip</small></div><form class="deck-form" onsubmit="newPack(event)"><input name="name" maxlength="60" placeholder="Trip name, e.g. Lisbon in May" aria-label="Trip name"><select name="tpl" aria-label="Template">${opts}</select><button class="btn primary" type="submit">Create list</button></form></section><section class="section panel pad"><div class="panel-header"><h2>Trips</h2><small>${lists.length} lists</small></div>${lists.length?`<div class="deck-grid">${cards}</div>`:'<div class="field-help">No trip lists yet.</div>'}</section><section class="section panel pad"><div class="panel-header"><h2>My templates</h2><small>${mine.length} saved</small></div>${mine.map(t=>`<div class="row"><div class="row-main"><div class="row-title">${esc(t.name)}</div><div class="row-meta">${t.items.length} items</div></div><button class="btn mini ghost" onclick="deletePackTemplate('${t.id}')">Delete</button></div>`).join('')||'<div class="field-help">Add one below, or save a trip list as a template.</div>'}<form class="deck-form" style="margin-top:12px" onsubmit="addPackTemplate(event)"><input name="name" maxlength="60" placeholder="Template name, e.g. Ski weekend" aria-label="Template name" required><textarea name="items" rows="4" placeholder="One item per line" aria-label="Items" required></textarea><button class="btn" type="submit">Save template</button></form></section></div>`}
-Object.assign(window,{logMood,todayPromptSave,todayPromptSkip,addDeck,openDeck,backDecks,deleteDeck,addCard,deleteCard,startStudy,exitStudy,flipCard,gradeCard,newPack,openPack,packBack,togglePackItem,addPackItem,removePackItem,resetPack,deletePack,saveAsTemplate,addPackTemplate,deletePackTemplate});
+Object.assign(window,{accountSignIn,accountSignOut,logMood,todayPromptSave,todayPromptSkip,addDeck,openDeck,backDecks,deleteDeck,addCard,deleteCard,startStudy,exitStudy,flipCard,gradeCard,newPack,openPack,packBack,togglePackItem,addPackItem,removePackItem,resetPack,deletePack,saveAsTemplate,addPackTemplate,deletePackTemplate});
 
 function viewProgress(){const done=state.events.filter(e=>e.type==='TASK_COMPLETED').length;const d=weeklyReviewData();return `<div class="page"><div class="eyebrow">Progress</div><div class="h1">Celebrate what actually happened.</div><div class="lead">Rewards reinforce real behavior. The weekly review turns raw activity into a useful reflection.</div>${weeklyReviewCard()}${moodTrendHtml()}<section class="section grid grid-3"><div class="panel metric"><div class="label">Level</div><div class="value">${levelInfo().lvl}</div><div class="trend">${state.xp} XP</div></div><div class="panel metric"><div class="label">Streak</div><div class="value">${state.streak}</div><div class="trend">days</div></div><div class="panel metric"><div class="label">Completed</div><div class="value">${done}</div><div class="trend">tasks recorded</div></div></section>${badgeShelf()}${activitySection()}</div>`}
 
@@ -9122,13 +9122,54 @@ const SET_SEL='background:#0f1216;color:#fff;border:1px solid #2b3038;border-rad
 function settingRow(title,meta,control){return `<div class="row"><div class="row-main"><div class="row-title">${title}</div><div class="row-meta">${meta}</div></div>${control}</div>`}
 function settingsJump(id){const el=document.getElementById(id);if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}}
 function settingsNav(){return `<nav class="set-jump" aria-label="Settings sections">${[['set-backup','Backup'],['set-profile','Profile'],['set-look','Look'],['set-tasks','Tasks'],['set-device','Device'],['set-privacy','Privacy']].map(([id,l])=>`<button class="btn mini" type="button" onclick="settingsJump('${id}')">${l}</button>`).join('')}</nav>`}
+/* Optional demo sign-in. Signing in sets the real workspace aside under its own key and loads the sample
+   workspace; signing out restores it. The credentials are not shown anywhere in the interface. */
+const DEMO_LOGIN={user:'demouser',pass:'pass123'},ACCOUNT_KEY='astralsurge.session.v1',ACCOUNT_STASH='account.stash';
+const DEMO_ACK_KEY='astralsurge.demo.ack.v1';
+function demoAckDone(){try{return localStorage.getItem(DEMO_ACK_KEY)==='1'}catch(e){return false}}
+function demoSession(){try{const x=JSON.parse(localStorage.getItem(ACCOUNT_KEY)||'null');return x&&x.user===DEMO_LOGIN.user?x:null}catch(e){return null}}
+function accountCardHtml(){
+  const sess=demoSession();
+  if(sess)return `<section class="section panel pad" id="set-account"><div class="panel-header"><h2>Account</h2><small>signed in</small></div><div class="quiet">Signed in as ${esc(sess.user)}. You are using a sample workspace. Your own data is set aside and comes back when you sign out.</div><div class="row-actions" style="margin-top:12px"><button class="btn" type="button" onclick="accountSignOut()">Sign out</button></div></section>`;
+  return `<section class="section panel pad" id="set-account"><div class="panel-header"><h2>Account</h2><small>optional</small></div><form class="form" onsubmit="accountSignIn(event)"><div class="grid grid-2"><div class="field"><label for="acc-u">Username</label><input id="acc-u" name="user" autocomplete="username" required></div><div class="field"><label for="acc-p">Password</label><input id="acc-p" name="pass" type="password" autocomplete="current-password" required></div></div>${demoAckDone()?'':'<label class="check-row" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" name="ack" required style="margin-top:3px"><span>I understand this is a sample workspace. My own data is set aside, not deleted, and comes back when I sign out.</span></label>'}<div class="row-actions" style="margin-top:12px"><button class="btn primary" type="submit">Sign in</button></div></form></section>`;
+}
+async function accountSignIn(e){
+  e.preventDefault();
+  const f=new FormData(e.target);
+  if(String(f.get('user')||'').trim()!==DEMO_LOGIN.user||String(f.get('pass')||'')!==DEMO_LOGIN.pass){toast('Wrong username or password');return}
+  if(!demoAckDone()&&f.get('ack')!=='on'){toast('Please acknowledge the sample workspace notice first');return}
+  if(state.vault?.encryptionEnabled){toast('An encrypted vault cannot be set aside. Sign in on a browser without a vault.');return}
+  try{
+    await idbPut(IDB_KV,ACCOUNT_STASH,{at:Date.now(),ws:clone(state)});
+    state=normalizeWorkspace(demoState());
+    await persistWorkspaceSnapshot(clone(state));
+    localStorage.setItem(ACCOUNT_KEY,JSON.stringify({user:DEMO_LOGIN.user,at:Date.now()}));
+    try{localStorage.setItem(DEMO_ACK_KEY,'1')}catch(e){}
+  }catch(err){toast('Could not set your workspace aside. Sign-in cancelled.');return}
+  render();
+  toast('Signed in with the sample workspace');
+}
+async function accountSignOut(){
+  let stash=null;
+  try{stash=await idbGet(IDB_KV,ACCOUNT_STASH)}catch(e){}
+  try{
+    if(stash&&stash.ws){
+      state=normalizeWorkspace(stash.ws);
+      await persistWorkspaceSnapshot(clone(state));
+      await idbDelete(IDB_KV,ACCOUNT_STASH);
+    }
+    localStorage.removeItem(ACCOUNT_KEY);
+  }catch(err){toast('Could not restore your workspace. Try again.');return}
+  render();
+  toast(stash&&stash.ws?'Signed out. Your workspace is back.':'Signed out');
+}
 function viewSettingsRaw(){
  const st=state.settings||{};
  const lb=state.vault?.lastBackup;
  const lastLabel=lb?`Last backup ${fullDate(String(lb).slice(0,10))}`:'No backup yet';
  const sel=(aria,onch,opts,cur)=>`<select aria-label="${aria}" onchange="${onch}" style="${SET_SEL}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(cur)===String(v)?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
  return `<div class="page"><div class="eyebrow">Settings</div><div class="h1">Keep the system calm.</div><div class="lead">Grouped by what you are changing. Open a group to see it.</div>${settingsNav()}
-<section class="section more-groups"><details class="more-group restore-panel" id="set-backup" open><summary><span class="more-group-head"><b>Backup and restore</b><small>${esc(lastLabel)}</small></span><span class="more-group-count">@@N@@</span></summary><div class="settings-group-body">
+${accountCardHtml()}<section class="section more-groups"><details class="more-group restore-panel" id="set-backup" open><summary><span class="more-group-head"><b>Backup and restore</b><small>${esc(lastLabel)}</small></span><span class="more-group-count">@@N@@</span></summary><div class="settings-group-body">
 ${settingRow('Back up now','Saves your workspace as a file you keep. Encrypted vaults export encrypted; readable exports are plain JSON.','<button class="btn primary restore-btn" type="button" onclick="downloadState()">Back up</button>')}
 ${settingRow('Restore a backup','Accepts .json, .asbackup, or a .txt file that contains an AstralSurge backup. You will see a preview before anything is replaced.','<button class="btn restore-btn" type="button" onclick="fileRestore()">Restore backup</button>')}
 ${settingRow('Recovery export · no images','A much smaller restore file with image attachments removed. Use it when storage grows or media causes problems.','<button class="btn mini" onclick="exportRecoveryNoImages()">Export recovery</button>')}
