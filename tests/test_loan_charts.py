@@ -57,6 +57,8 @@ def point_at(page, chart, fraction, mode="mouse"):
 
 
 def set_returns(page):
+    page.locator("button", has_text="My loans").first.click()
+    page.wait_for_timeout(200)
     details = page.locator("#app details", has=page.locator("summary", has_text="Loan settings"))
     if not details.evaluate("d => d.open"):
         details.locator("summary").click()
@@ -111,6 +113,8 @@ def run():
         page.evaluate("() => closeDrawer()")
         page.wait_for_timeout(200)
 
+        page.locator("button", has_text="My loans").first.click()
+        page.wait_for_timeout(200)
         # Where the money goes: a bar per loan with a readout on hover.
         overview = page.locator(".lchart-h").first
         check("loans page shows interest left per loan", overview.count() == 1)
@@ -118,6 +122,8 @@ def run():
         check("hovering a loan bar shows its EMI and end date", "EMI" in overview.evaluate(TIP) and "ends" in overview.evaluate(TIP), overview.evaluate(TIP))
 
         # The calculator chart reads out values too.
+        page.locator("button", has_text="Calculator").first.click()
+        page.wait_for_timeout(200)
         calc = page.locator("#loan-calc-out .lchart").first
         point_at(page, calc, 0.4)
         check("calculator chart reads out values", "₹" in calc.evaluate(TIP), calc.evaluate(TIP))

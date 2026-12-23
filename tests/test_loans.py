@@ -72,6 +72,8 @@ def run():
         page.locator("button:has-text('Loans calculator')").click()
         page.wait_for_timeout(300)
         check("loans screen opens", page.locator(".h1", has_text="Loans").count() == 1)
+        page.locator("button", has_text="Calculator").first.click()
+        page.wait_for_timeout(200)
         out = page.locator("#loan-calc-out").inner_text()
         check("default calculator shows the EMI for 20 lakh at 9% over 180 months", "20,285" in out, out[:120])
 
@@ -94,6 +96,8 @@ def run():
 
         # Saved loans: the demo loan and its schedule.
         page.select_option("#lc-mode", "emi")
+        page.wait_for_timeout(200)
+        page.locator("button", has_text="My loans").first.click()
         page.wait_for_timeout(200)
         check("demo loan appears in the list", page.locator(".row", has_text="Home loan").count() == 1)
         page.locator(".row", has_text="Home loan").locator("button:has-text('Schedule')").click()

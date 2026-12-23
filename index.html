@@ -2023,6 +2023,85 @@ html[data-theme="light"] .row-title{color:#0f1216;font-weight:700}
     };
   }
 
+  // ---- Plain example and strategy maths (no penalties; the Prepay or close tool includes them) ----
+  // Simulates a loan with lump sums paid at given months (0 = before the first EMI).
+  // reduceEmi: after a prepayment keep the same end date and lower the EMI; otherwise keep the EMI and finish sooner.
+  function simulatePlan(principal, annualPct, tenureMonths, lumps, reduceEmi) {
+    var P = Number(principal), n = Math.round(Number(tenureMonths)), r = monthlyRate(annualPct);
+    var E0 = emi(P, annualPct, n), E = E0, emiAfter = E0, emiSet = false;
+    var byMonth = {};
+    (lumps || []).forEach(function (x) {
+      if (x.month >= 0 && x.month < n && x.amount > 0) byMonth[x.month] = (byMonth[x.month] || 0) + Number(x.amount);
+    });
+    var bal = P, prepaid = 0, interest = 0, paid = 0, rows = [];
+    var now = Math.min(byMonth[0] || 0, bal);
+    bal -= now; prepaid += now;
+    if (now > 0) {
+      if (reduceEmi && bal > 0.005) E = emi(bal, annualPct, n);
+      emiAfter = E; emiSet = true;
+    }
+    for (var m = 1; m <= MAX_MONTHS && bal > 0.005; m++) {
+      var inte = bal * r;
+      var pay = Math.min(E, bal + inte);
+      bal = Math.max(0, bal - (pay - inte));
+      var extra = Math.min(byMonth[m] || 0, bal);
+      bal -= extra; prepaid += extra; interest += inte; paid += pay + extra;
+      rows.push({ month: m, interest: inte, payment: pay + extra, balance: bal });
+      if (extra > 0 && bal > 0.005) {
+        if (reduceEmi) { var left = n - m; if (left >= 1) E = emi(bal, annualPct, left); }
+        if (!emiSet) { emiAfter = E; emiSet = true; }
+      }
+    }
+    return { rows: rows, months: rows.length, truncated: bal > 0.005, emi: E0, emiAfter: emiAfter,
+      totalInterest: interest, totalPaid: paid + now, prepaid: prepaid };
+  }
+  function planInputsOk(o) {
+    var P = Number(o.principal), R = Number(o.rate), Y = Number(o.years);
+    if (!(P > 0)) return 'Enter a loan amount above zero.';
+    if (!(R >= 0 && R <= MAX_RATE)) return 'Enter an interest rate from 0 to ' + MAX_RATE + '%.';
+    if (!(Y >= 1 && Y * 12 <= MAX_MONTHS)) return 'Enter a loan length from 1 to ' + (MAX_MONTHS / 12) + ' years.';
+    return null;
+  }
+  // One lump sum, compared with keeping the loan as it is.
+  function prepayPlan(o) {
+    var bad = planInputsOk(o);
+    if (bad) return { invalid: bad };
+    var n = Math.round(Number(o.years) * 12), P = Number(o.principal), R = Number(o.rate);
+    var amount = Math.max(0, Number(o.prepay) || 0);
+    var month = Math.round((Number(o.afterYears) || 0) * 12);
+    if (amount > 0 && (month < 0 || month >= n)) return { invalid: 'Choose a time before the loan ends.' };
+    var reduce = o.mode === 'lowerEmi';
+    var base = simulatePlan(P, R, n, [], false);
+    var withP = simulatePlan(P, R, n, amount > 0 ? [{ month: month, amount: amount }] : [], reduce);
+    return { base: base, withP: withP, emi: base.emi, reduce: reduce,
+      interestSaved: base.totalInterest - withP.totalInterest, monthsSaved: base.months - withP.months };
+  }
+  // Several ways to prepay the same loan, all compared with keeping the EMI only.
+  function strategyPlans(o) {
+    var bad = planInputsOk(o);
+    if (bad) return { invalid: bad };
+    var n = Math.round(Number(o.years) * 12), P = Number(o.principal), R = Number(o.rate);
+    var lump = Math.max(0, Number(o.prepay) || 0), monthly = Math.max(0, Number(o.monthlyExtra) || 0), yearly = Math.max(0, Number(o.yearlyExtra) || 0);
+    var pick = function (months, amt) { var out = []; months.forEach(function (m) { if (m >= 0 && m < n) out.push({ month: m, amount: amt }); }); return out; };
+    var everyYear = [], everyMonth = [], k;
+    for (k = 12; k < n; k += 12) everyYear.push(k);
+    for (k = 1; k < n; k++) everyMonth.push(k);
+    var list = [
+      { label: 'Keep paying the EMI only', lumps: [] },
+      { label: 'Prepay the lump sum right away', lumps: pick([0], lump) },
+      { label: 'Prepay the lump sum after 1 year', lumps: pick([12], lump) },
+      { label: 'Prepay the lump sum after 3 years', lumps: pick([36], lump) },
+      { label: 'Prepay the same amount every year', lumps: pick(everyYear, yearly) },
+      { label: 'Add an extra amount every month', lumps: pick(everyMonth, monthly) }
+    ];
+    var base = simulatePlan(P, R, n, [], false);
+    var rows = list.map(function (s) {
+      var sim = simulatePlan(P, R, n, s.lumps, false);
+      return { label: s.label, totalInterest: sim.totalInterest, months: sim.months, totalPaid: sim.totalPaid, prepaid: sim.prepaid,
+        interestSaved: base.totalInterest - sim.totalInterest, monthsSaved: base.months - sim.months };
+    });
+    return { base: base, rows: rows };
+  }
   root.LoanMath = {
     normalizePrepayments: normalizePrepayments, prepayComparison: prepayComparison, lumpsFor: lumpsFor,
     LOAN_TYPES: LOAN_TYPES, RATE_TYPES: RATE_TYPES, PENALTY_TYPES: PENALTY_TYPES, PENALTY_BASES: PENALTY_BASES,
@@ -2030,7 +2109,8 @@ html[data-theme="light"] .row-title{color:#0f1216;font-weight:700}
     round2: round2, monthlyRate: monthlyRate, emi: emi, tenureFromEmi: tenureFromEmi, schedule: schedule,
     yearly: yearly, addMonthsKey: addMonthsKey, penaltyActive: penaltyActive, penaltyFor: penaltyFor,
     prepaySimulate: prepaySimulate, compareOptions: compareOptions, adviseLoan: adviseLoan, validateLoan: validateLoan, normalizeLoan: normalizeLoan,
-    normalizeLoanSettings: normalizeLoanSettings, summarize: summarize
+    normalizeLoanSettings: normalizeLoanSettings, summarize: summarize,
+    simulatePlan: simulatePlan, prepayPlan: prepayPlan, strategyPlans: strategyPlans
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -6976,11 +7056,92 @@ function invGoalHtml(){
 function viewInvest(){
   return `<div class="page"><div class="eyebrow">Money</div><div class="h1">Invest, step by step</div><div class="lead">Plan a monthly investment with an optional yearly step-up, or work backwards from the amount you want. Nothing is saved. Results are estimates.</div><section class="section panel"><div class="panel-header"><h2>Growth planner</h2><small>monthly, with yearly step-ups</small></div><div class="loan-calc"><div class="grid grid-2">${invSlider('iv-m','Monthly investment (₹)','money',0,500000,500,invDraft.monthly,'draft','monthly')}${invSlider('iv-s','Yearly step-up','pct',0,30,0.5,invDraft.stepUp,'draft','stepUp')}</div><div class="grid grid-2">${invSlider('iv-l','One-time lump sum (₹)','money',0,10000000,10000,invDraft.lump,'draft','lump')}${invSlider('iv-r','Expected return (% a year)','pct',0,30,0.5,invDraft.ret,'draft','ret')}</div><div class="grid grid-2">${invSlider('iv-y','Years','years',1,40,1,invDraft.years,'draft','years')}${invSlider('iv-i','Inflation (% a year)','pct',0,12,0.5,invDraft.infl,'draft','infl')}</div><div id="inv-growth-out" aria-live="polite">${invGrowthHtml()}</div></div></section><section class="section panel"><div class="panel-header"><h2>Work backwards from a goal</h2><small>what it takes to reach an amount</small></div><div class="loan-calc">${invGoalForm()}<div id="inv-goal-out" aria-live="polite">${invGoalHtml()}</div></div></section><section class="section panel"><div class="quiet">Estimates only. Returns are not guaranteed, market values can fall, and tax on gains is not included. Check your own plan before you invest.</div></section></div>`;
 }
+/* ---- Loans: tabs, plain example and prepayment strategy ---- */
+let loanView='mine';
+const LOAN_EX_DEFAULT={amount:5000000,rate:8.5,years:20,prepay:2000000,afterYears:0,mode:'shorter'};
+let loanEx={...LOAN_EX_DEFAULT};
+let loanSt={monthlyExtra:10000,yearlyExtra:100000};
+const LOAN_TABS=[['mine','My loans'],['calc','Calculator'],['example','Example'],['strategy','Prepay strategy']];
+function setLoanView(v){if(LOAN_TABS.some(t=>t[0]===v)){loanView=v;render()}}
+function loanTabsHtml(){
+  return `<div class="tabs loan-tabs" role="group" aria-label="Loans sections" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">${LOAN_TABS.map(([k,l])=>`<button class="btn ${loanView===k?'primary':''}" type="button" aria-pressed="${loanView===k}" onclick="setLoanView('${k}')">${esc(l)}</button>`).join('')}</div>`;
+}
+/* Money in words people use: 50 lakh, 1.5 crore. */
+function lakhText(v){
+  const n=Number(v)||0,t=x=>String(Math.round(x*100)/100);
+  if(Math.abs(n)>=1e7)return '₹'+t(n/1e7)+' crore';
+  if(Math.abs(n)>=1e5)return '₹'+t(n/1e5)+' lakh';
+  return loanMoney(n);
+}
+function loanExInputs(){
+  const e=loanEx;
+  return `<div class="grid grid-2"><div class="field"><label for="lx-amount">Loan amount (₹)</label><input id="lx-amount" type="number" min="1" step="10000" inputmode="numeric" value="${esc(e.amount)}" oninput="loanExRead()"><div class="field-help" id="lx-amount-h">${esc(lakhText(e.amount))}</div></div><div class="field"><label for="lx-rate">Interest rate (% a year)</label><input id="lx-rate" type="number" min="0" max="${LoanMath.MAX_RATE}" step="0.05" inputmode="decimal" value="${esc(e.rate)}" oninput="loanExRead()"></div><div class="field"><label for="lx-years">Loan length (years)</label><input id="lx-years" type="number" min="1" max="${LoanMath.MAX_MONTHS/12}" step="1" inputmode="numeric" value="${esc(e.years)}" oninput="loanExRead()"></div><div class="field"><label for="lx-prepay">Amount you prepay (₹)</label><input id="lx-prepay" type="number" min="0" step="10000" inputmode="numeric" value="${esc(e.prepay)}" oninput="loanExRead()"><div class="field-help" id="lx-prepay-h">${esc(lakhText(e.prepay))}</div></div><div class="field"><label for="lx-when">Prepay after (years)</label><input id="lx-when" type="number" min="0" max="${Math.max(0,Number(e.years)-1)}" step="1" inputmode="numeric" value="${esc(e.afterYears)}" oninput="loanExRead()"><div class="field-help">0 means right away, before the first EMI.</div></div></div><fieldset class="field" style="border:0;padding:0;margin:12px 0 0"><legend style="font-size:13px;color:var(--muted);margin-bottom:4px">After you prepay</legend><label class="loan-radio"><input type="radio" name="lx-mode" value="shorter" ${e.mode!=='lowerEmi'?'checked':''} onchange="loanExRead()"> Keep my EMI the same, so the loan ends sooner</label><label class="loan-radio"><input type="radio" name="lx-mode" value="lowerEmi" ${e.mode==='lowerEmi'?'checked':''} onchange="loanExRead()"> Lower my EMI, keep the same end date</label></fieldset>`;
+}
+function loanExRead(){
+  const g=id=>document.getElementById(id);
+  if(!g('lx-amount'))return;
+  const yearsNow=Math.max(1,Math.round(Number(g('lx-years').value)||0));
+  loanEx={
+    amount:Number(g('lx-amount').value)||0,rate:Number(g('lx-rate').value),years:Number(g('lx-years').value)||0,
+    prepay:Number(g('lx-prepay').value)||0,afterYears:Math.max(0,Math.round(Number(g('lx-when').value)||0)),
+    mode:(document.querySelector('input[name=lx-mode]:checked')||{value:'shorter'}).value
+  };
+  g('lx-amount-h').textContent=lakhText(loanEx.amount);
+  g('lx-prepay-h').textContent=lakhText(loanEx.prepay);
+  g('lx-when').max=String(Math.max(0,yearsNow-1));
+  const out=g('loan-ex-out');if(out)out.innerHTML=loanExResult();
+  const st=g('loan-st-out');if(st)st.innerHTML=loanStResult();
+}
+function loanExReset(){loanEx={...LOAN_EX_DEFAULT};render()}
+function loanExResult(){
+  const e=loanEx;
+  const sim=LoanMath.prepayPlan({principal:e.amount,rate:e.rate,years:e.years,prepay:e.prepay,afterYears:e.afterYears,mode:e.mode});
+  if(sim.invalid)return `<div class="empty"><strong>${esc(sim.invalid)}</strong></div>`;
+  const b=sim.base,w=sim.withP,n=Math.max(b.rows.length,w.rows.length)+1;
+  const pad=rows=>{const a=[Number(e.amount)];rows.forEach(r=>a.push(r.balance));while(a.length<n)a.push(0);return a};
+  const ticks=[];const step=n>60?24:12;for(let i=0;i<n;i+=step)ticks.push({i,text:i===0?'Now':`${i/12} yr`});
+  const when=e.afterYears===0?'right away':`after ${e.afterYears} ${e.afterYears===1?'year':'years'}`;
+  const headline=sim.withP.prepaid>0
+    ?`<strong>Prepaying ${esc(lakhText(e.prepay))} ${when} saves you ${loanMoney(sim.interestSaved)} in interest.</strong> ${sim.reduce
+      ?`Your EMI drops from ${loanMoney(sim.emi)} to ${loanMoney(w.emiAfter)}, and the loan still ends in the same ${fmtTenure(b.months)}.`
+      :`Your EMI stays at ${loanMoney(sim.emi)}, and the loan ends ${fmtTenure(Math.max(0,sim.monthsSaved))} sooner.`}`
+    :'Enter an amount to prepay to see how much it saves.';
+  const row=(label,a,c)=>`<tr><th scope="row">${label}</th><td>${a}</td><td>${c}</td></tr>`;
+  return `<div class="panel surface" style="margin-top:14px;padding:14px"><div class="trend" style="font-size:15px;line-height:1.5">${headline}</div></div><div class="table-wrap" style="margin-top:12px"><table class="table loan-sim"><thead><tr><th></th><th>Without prepaying</th><th>With prepaying</th></tr></thead><tbody>${row('Monthly EMI',loanMoney(sim.emi),loanMoney(w.emiAfter))}${row('Time to repay',fmtTenure(b.months),fmtTenure(w.months))}${row('Money you prepay','₹0.00',loanMoney(w.prepaid))}${row('<strong>Interest you pay</strong>',`<strong>${loanMoney(b.totalInterest)}</strong>`,`<strong>${loanMoney(w.totalInterest)}</strong>`)}${row('<strong>Total you pay (loan + interest)</strong>',`<strong>${loanMoney(b.totalPaid)}</strong>`,`<strong>${loanMoney(w.totalPaid)}</strong>`)}</tbody></table></div><ul class="loan-points" style="margin-top:12px"><li>Without prepaying, you pay <strong>${loanMoney(b.totalInterest)}</strong> in interest over ${fmtTenure(b.months)}.</li><li>With prepaying, you pay <strong>${loanMoney(w.totalInterest)}</strong> in interest over ${fmtTenure(w.months)}. That is <strong>${loanMoney(Math.max(0,sim.interestSaved))}</strong> less.</li></ul>`+(sim.withP.prepaid>0?lineChartHtml({n,aria:'Loan balance with and without the prepayment',series:[{name:'Without prepaying',color:'#8a929c',values:pad(b.rows),dash:true},{name:'With prepaying',color:'#7aa2ff',values:pad(w.rows)}],fmtTip:loanMoney,tipTitle:i=>`Month ${i} · ${i===0?'today':monthLabelAhead(i)}`,xTicks:ticks,caption:'Touch, drag or hover to compare the balance at any month.'}):'');
+}
+function loanStInputs(){
+  return `<div class="grid grid-2"><div class="field"><label for="st-monthly">Extra every month (₹)</label><input id="st-monthly" type="number" min="0" step="1000" inputmode="numeric" value="${esc(loanSt.monthlyExtra)}" oninput="loanStRead()"><div class="field-help">Added on top of your EMI, every month.</div></div><div class="field"><label for="st-yearly">Extra every year (₹)</label><input id="st-yearly" type="number" min="0" step="10000" inputmode="numeric" value="${esc(loanSt.yearlyExtra)}" oninput="loanStRead()"><div class="field-help">For example, a yearly bonus.</div></div></div>`;
+}
+function loanStRead(){
+  const g=id=>document.getElementById(id);
+  if(!g('st-monthly'))return;
+  loanSt={monthlyExtra:Number(g('st-monthly').value)||0,yearlyExtra:Number(g('st-yearly').value)||0};
+  const out=g('loan-st-out');if(out)out.innerHTML=loanStResult();
+}
+function loanStResult(){
+  const e=loanEx;
+  const plan=LoanMath.strategyPlans({principal:e.amount,rate:e.rate,years:e.years,prepay:e.prepay,monthlyExtra:loanSt.monthlyExtra,yearlyExtra:loanSt.yearlyExtra});
+  if(plan.invalid)return `<div class="empty"><strong>${esc(plan.invalid)}</strong></div>`;
+  const rows=plan.rows.map((r,i)=>`<tr><th scope="row">${esc(r.label)}</th><td>${loanMoney(r.prepaid)}</td><td>${loanMoney(r.totalInterest)}</td><td>${i===0?'—':loanMoney(Math.max(0,r.interestSaved))}</td><td>${i===0?'—':fmtTenure(Math.max(0,r.monthsSaved))}</td></tr>`).join('');
+  const best=plan.rows.slice(1).reduce((a,r)=>r.interestSaved>a.interestSaved?r:a,plan.rows[1]);
+  const note=best&&best.interestSaved>0?`<strong>Biggest saving here:</strong> ${esc(best.label.toLowerCase())}. It saves ${loanMoney(best.interestSaved)} in interest and ends the loan ${fmtTenure(Math.max(0,best.monthsSaved))} sooner.`:'Enter a prepayment or extra amount to compare.';
+  return `<div class="panel surface" style="margin-top:14px;padding:14px"><div class="trend" style="font-size:15px;line-height:1.5">${note}</div></div><div class="table-wrap" style="margin-top:12px"><table class="table loan-sim"><thead><tr><th>Way to prepay</th><th>Extra you pay</th><th>Total interest</th><th>Interest saved</th><th>Ends sooner by</th></tr></thead><tbody>${rows}</tbody></table></div><div class="quiet" style="margin-top:8px">Every row uses the same loan. Earlier prepayments save more, because interest is charged on the balance each month.</div>`;
+}
+function loanExampleHtml(){
+  return `<section class="section panel"><div class="panel-header"><h2>See an example</h2><small>change any number</small></div><div class="loan-calc"><p class="quiet" style="margin:0 0 8px">Enter a loan and the amount you plan to prepay. The result shows what you pay with and without prepaying. Nothing is saved.</p>${loanExInputs()}<div class="row-actions" style="margin-top:10px"><button class="btn ghost" type="button" onclick="loanExReset()">Reset to ₹50 lakh example</button></div><div id="loan-ex-out" aria-live="polite">${loanExResult()}</div></div></section>`;
+}
+function loanStrategyHtml(){
+  return `<section class="section panel"><div class="panel-header"><h2>How to prepay sooner</h2><small>uses the loan in Example</small></div><div class="loan-calc"><ol class="loan-points" style="padding-left:20px;margin:0 0 12px;list-style:decimal"><li><strong>Prepay early.</strong> The same rupee saves more interest the sooner it goes in. Compare the rows for right away, after 1 year and after 3 years.</li><li><strong>Keep the EMI the same.</strong> Paying the same EMI after a prepayment ends the loan sooner, which saves the most interest.</li><li><strong>Make it a habit.</strong> Put a yearly bonus into one prepayment a year, or add a fixed extra every month.</li><li><strong>Check the penalty first.</strong> Some loans charge for prepaying, especially before a lock-in date. Use Prepay or close on a saved loan to include it.</li><li><strong>Keep a cushion.</strong> Keep several months of EMI and expenses in savings before you prepay.</li></ol><div class="quiet" style="margin-bottom:10px">Loan used: ${esc(lakhText(loanEx.amount))} at ${esc(loanEx.rate)}% for ${esc(loanEx.years)} years, prepaying ${esc(lakhText(loanEx.prepay))}. Change it in the Example tab.</div>${loanStInputs()}<div id="loan-st-out" aria-live="polite">${loanStResult()}</div></div></section>`;
+}
+Object.assign(window,{setLoanView,loanExRead,loanExReset,loanStRead});
 function viewLoans(){
   const all=state.loans||[];
   const loans=all.filter(l=>l.status!=='Closed');
   const closed=all.filter(l=>l.status==='Closed');
-  return `<div class="page"><div class="eyebrow">Money</div><div class="h1">Loans</div><div class="lead">See what each loan really costs, when it ends, and what prepaying or closing it would save. Enter balances as of today.</div><div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" onclick="openBestOption()">Find my best option</button><button class="btn" type="button" onclick="setNav('invest')">Invest planner</button></div><section class="section panel"><div class="panel-header"><h2>Your loans</h2><button class="btn mini primary" onclick="openModal(loanModal)">+ Add loan</button></div>${loans.length?`<div class="list">${loans.map(loanCardHtml).join('')}</div>`:'<div class="empty"><strong>No open loans.</strong>Add one to see its EMI, total interest and payoff date.</div>'}${closed.length?`<div class="quiet" style="margin-top:12px">Closed: ${closed.map(l=>`${esc(l.name)} on ${dateShort(l.closedOn)}`).join(' · ')}</div>`:''}</section>${loanOverviewHtml(loans)}<section class="section panel"><div class="panel-header"><h2>Loan calculator</h2><small>nothing is saved</small></div><div class="loan-calc">${loanCalcForm()}<div id="loan-calc-out" aria-live="polite">${loanCalcResult()}</div>${loanStartCmpBlock()}</div></section>${loanSettingsHtml()}<section class="section panel"><div class="quiet">Estimates from the numbers you enter. Lenders may round or charge fees differently, so check your loan statement before you decide.</div></section></div>`;
+  const mine=`<section class="section panel"><div class="panel-header"><h2>Your loans</h2><button class="btn mini primary" onclick="openModal(loanModal)">+ Add loan</button></div>${loans.length?`<div class="list">${loans.map(loanCardHtml).join('')}</div>`:'<div class="empty"><strong>No open loans.</strong>Add one to see its EMI, total interest and payoff date.</div>'}${closed.length?`<div class="quiet" style="margin-top:12px">Closed: ${closed.map(l=>`${esc(l.name)} on ${dateShort(l.closedOn)}`).join(' · ')}</div>`:''}</section>${loanOverviewHtml(loans)}${loanSettingsHtml()}`;
+  const calc=`<section class="section panel"><div class="panel-header"><h2>Loan calculator</h2><small>nothing is saved</small></div><div class="loan-calc">${loanCalcForm()}<div id="loan-calc-out" aria-live="polite">${loanCalcResult()}</div>${loanStartCmpBlock()}</div></section>`;
+  const body={mine,calc,example:loanExampleHtml(),strategy:loanStrategyHtml()}[loanView]||mine;
+  return `<div class="page"><div class="eyebrow">Money</div><div class="h1">Loans</div><div class="lead">See what each loan really costs, when it ends, and what prepaying would save. Enter balances as of today.</div><div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" onclick="openBestOption()">Find my best option</button><button class="btn" type="button" onclick="setNav('invest')">Invest planner</button></div>${loanTabsHtml()}${body}<section class="section panel"><div class="quiet">Estimates from the numbers you enter. Lenders may round or charge fees differently, so check your loan statement before you decide.</div></section></div>`;
 }
 function prepayPanelHtml(l,cmp){
   const bal=l.asOf||today;

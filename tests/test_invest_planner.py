@@ -27,6 +27,8 @@ def test_loan_start_date_moves_the_last_emi_and_compare_shows_two_starts(app_ser
         browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
         page, errors = _open(browser, app_server)
         page.evaluate("() => setNav('loans')")
+        page.locator("button", has_text="Calculator").first.click()
+        page.wait_for_timeout(150)
         page.wait_for_timeout(300)
         before = page.locator("#loan-calc-out").text_content()
         page.locator("#lc-start").fill("2027-03-01")

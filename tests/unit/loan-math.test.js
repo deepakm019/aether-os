@@ -367,3 +367,43 @@ test('simulator balance paths start at the loan and end at zero after a prepayme
   // The kept path reaches zero at the end of the original tenure.
   assert.ok(sim.series.keep[180] < 1);
 });
+
+// ---- Plain example and prepayment strategy ----
+test('example: with no prepayment the saving is zero and the totals match the plain schedule', () => {
+  const r = L.prepayPlan({ principal: 5000000, rate: 8.5, years: 20, prepay: 0, afterYears: 0, mode: 'shorter' });
+  near(r.interestSaved, 0, 0.01);
+  near(r.base.totalInterest, L.schedule(5000000, 8.5, L.emi(5000000, 8.5, 240)).totalInterest, 0.5);
+});
+
+test('example: 50 lakh at 8.5% for 20 years, 20 lakh prepaid now and EMI kept, ends sooner and saves interest', () => {
+  const r = L.prepayPlan({ principal: 5000000, rate: 8.5, years: 20, prepay: 2000000, afterYears: 0, mode: 'shorter' });
+  near(r.emi, 43391, 1);
+  assert.ok(r.interestSaved > 4000000, `saving ${r.interestSaved}`);
+  assert.ok(r.monthsSaved > 100, `months saved ${r.monthsSaved}`);
+  assert.equal(r.withP.emiAfter, r.emi);
+});
+
+test('example: lowering the EMI keeps the end date and gives a lower EMI', () => {
+  const r = L.prepayPlan({ principal: 5000000, rate: 8.5, years: 20, prepay: 2000000, afterYears: 0, mode: 'lowerEmi' });
+  assert.ok(r.withP.emiAfter < r.emi, 'EMI should drop');
+  assert.ok(Math.abs(r.monthsSaved) <= 1, `months ${r.monthsSaved}`);
+});
+
+test('example: prepaying earlier saves more interest than prepaying later', () => {
+  const at = y => L.prepayPlan({ principal: 5000000, rate: 8.5, years: 20, prepay: 2000000, afterYears: y, mode: 'shorter' }).interestSaved;
+  assert.ok(at(0) > at(1) && at(1) > at(3), `${at(0)} ${at(1)} ${at(3)}`);
+});
+
+test('example: a prepayment after the loan has ended is refused', () => {
+  const r = L.prepayPlan({ principal: 5000000, rate: 8.5, years: 5, prepay: 100000, afterYears: 5, mode: 'shorter' });
+  assert.ok(r.invalid);
+});
+
+test('strategy: keeping the EMI only is the baseline, and earlier lump sums save more', () => {
+  const rows = L.strategyPlans({ principal: 5000000, rate: 8.5, years: 20, prepay: 2000000, monthlyExtra: 10000, yearlyExtra: 100000 }).rows;
+  assert.equal(rows[0].interestSaved, 0);
+  const byLabel = Object.fromEntries(rows.map(r => [r.label, r]));
+  assert.ok(byLabel['Prepay the lump sum right away'].interestSaved > byLabel['Prepay the lump sum after 1 year'].interestSaved);
+  assert.ok(byLabel['Prepay the lump sum after 1 year'].interestSaved > byLabel['Prepay the lump sum after 3 years'].interestSaved);
+  assert.ok(byLabel['Add an extra amount every month'].interestSaved > 0);
+});
