@@ -407,6 +407,44 @@ html[data-theme="light"] select[style*="background:#0f1216"]{background-image:ur
 .loan-slider input[type=range]{width:100%;accent-color:var(--accent);min-height:32px;margin:6px 0 0}
 .plan-priorities{display:grid}
 .plan-unplanned{list-style:none;margin:6px 0 0;padding:0}.plan-unplanned-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.plan-unplanned-row b{display:block;overflow-wrap:anywhere}.plan-unplanned-row span{display:block;color:var(--muted);font-size:12px}
+.ins-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}.ins-transport .btn.danger{background:#7a2b2b;border-color:#7a2b2b;color:#fff}
+.ins-vol{display:flex;align-items:center;gap:10px;margin:4px 0 6px}.ins-vol input{flex:1;max-width:260px}
+.ins-chords{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}
+.ins-keys{position:relative;display:flex;height:220px;margin-top:10px;user-select:none;touch-action:none}
+.ins-white{flex:1 1 0;min-width:0;height:100%;background:#f4f1ea;border:1px solid #bdb7aa;border-radius:0 0 8px 8px;padding:0;cursor:pointer}
+.ins-white.on{background:#cfe0ff}
+.ins-black{position:absolute;top:0;height:60%;background:#1a1b1f;border:1px solid #000;border-radius:0 0 6px 6px;padding:0;cursor:pointer;z-index:2}
+.ins-black.on{background:#3d5f9a}
+.ins-board{overflow-x:auto;margin-top:10px;padding-bottom:6px}
+.ins-string{display:flex;align-items:center;min-width:max-content;background:linear-gradient(#cfc8b6,#cfc8b6) 22px 50%/calc(100% - 22px) 1px no-repeat}.ins-sname{flex:0 0 22px;width:22px;font-size:12px;color:#d8d2c2;text-align:center;font-weight:700}
+.ins-fret{width:30px;height:28px;border:0;border-left:1px solid var(--line);border-bottom:1px solid #6b5d46;background:#2a2118;padding:0;cursor:pointer}
+.ins-fret:first-of-type{width:24px;border-left:3px solid #bdb7aa}
+.ins-fret.on{background:radial-gradient(circle,#f3e7c9 0 35%,transparent 38%) #2a2118}
+.ins-fret.on:hover,.ins-fret:hover{background-color:#3a2f22}
+.instruments-page .ins-vol .quiet{min-width:58px}
+.ins-keys{touch-action:none}
+.ins-exit{display:none}
+@media (orientation:landscape) and (max-height:560px){
+  /* On a phone turned sideways the instrument takes the whole screen, so the keys and strings are reachable */
+  .instruments-page{position:fixed;inset:0;z-index:60;background:var(--bg);overflow:auto;margin:0;padding:8px 12px 10px;max-width:none}
+  .instruments-page .eyebrow,.instruments-page .lead,.instruments-page .h1,.instruments-page .instruments-foot{display:none}
+  .instruments-page .panel{margin:0;border:0;background:transparent;box-shadow:none}
+  .instruments-page .panel-header{padding:4px 0 6px}
+  .instruments-page .pad{padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+  .instruments-page .pad > *{margin:0 !important}
+  .instruments-page .pad > .ins-keys,.instruments-page .pad > .ins-board,.instruments-page .pad > .ins-chords,.instruments-page .pad > .ins-row:not(.ins-transport),.instruments-page .pad > .quiet{flex:0 0 100%}
+  .instruments-page .pad > nav.tabs{flex:0 0 auto}
+  .instruments-page .ins-vol{flex:1 1 180px;max-width:300px}
+  .ins-exit{display:inline-flex}
+  .ins-transport{flex:0 0 auto}
+  .ins-transport .btn{min-height:34px;height:34px;padding:0 10px;font-size:13px}
+  .ins-chords{gap:5px}
+  .ins-keys{height:max(110px,calc(100vh - 190px));margin-top:2px}
+  .ins-board{margin-top:2px}
+  .ins-fret{height:24px}
+}
+}
+
 .plan-priority{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .plan-priority:last-child{border-bottom:0}
 .plan-rank{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;border:1px solid var(--line);color:var(--muted)}
@@ -7148,6 +7186,231 @@ function loanStrategyHtml(){
   return `<section class="section panel"><div class="panel-header"><h2>How to prepay sooner</h2><small>uses the loan in Example</small></div><div class="loan-calc"><ol class="loan-points" style="padding-left:20px;margin:0 0 12px;list-style:decimal"><li><strong>Prepay early.</strong> The same rupee saves more interest the sooner it goes in. Compare the rows for right away, after 1 year and after 3 years.</li><li><strong>Keep the EMI the same.</strong> Paying the same EMI after a prepayment ends the loan sooner, which saves the most interest.</li><li><strong>Make it a habit.</strong> Put a yearly bonus into one prepayment a year, or add a fixed extra every month.</li><li><strong>Check the penalty first.</strong> Some loans charge for prepaying, especially before a lock-in date. Use Prepay or close on a saved loan to include it.</li><li><strong>Keep a cushion.</strong> Keep several months of EMI and expenses in savings before you prepay.</li></ol><div class="quiet" style="margin-bottom:10px">Loan used: ${esc(lakhText(loanEx.amount))} at ${esc(loanEx.rate)}% for ${esc(loanEx.years)} years, prepaying ${esc(lakhText(loanEx.prepay))}. Change it in the Example tab.</div>${loanStInputs()}<div id="loan-st-out" aria-live="polite">${loanStResult()}</div></div></section>`;
 }
 Object.assign(window,{setLoanView,loanExRead,loanExReset,loanStRead});
+/* ===== Instruments: piano and guitar played in the browser (Web Audio). Nothing is recorded or sent anywhere. ===== */
+let insCtx=null,insMaster=null,insPluck=new Map();
+const INS={tab:'piano',base:48,volume:0.8,recording:false,t0:0,take:[],held:new Map(),playing:false,playTimers:[],live:[],keys:new Set(),chord:null};
+const INS_GUITAR_STRINGS=[40,45,50,55,59,64]; // E2 A2 D3 G3 B3 E4, low to high
+const INS_CHORDS={C:[-1,3,2,0,1,0],G:[3,2,0,0,0,3],D:[-1,-1,0,2,3,2],A:[-1,0,2,2,2,0],E:[0,2,2,1,0,0],Am:[-1,0,2,2,1,0],Em:[0,2,2,0,0,0],F:[1,3,3,2,1,1]};
+const INS_KEYS={a:0,w:1,s:2,e:3,d:4,f:5,t:6,g:7,y:8,h:9,u:10,j:11,k:12,o:13,l:14,p:15,';':16};
+const INS_NOTE_NAMES=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const insFreq=m=>440*Math.pow(2,(m-69)/12);
+function insAudio(){
+  if(!insCtx){
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+    insCtx=new AC();
+    insMaster=insCtx.createGain();insMaster.gain.value=INS.volume;
+    const comp=insCtx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=4;comp.attack.value=0.003;comp.release.value=0.2;
+    insBus=insCtx.createGain();insBus.gain.value=1;
+    insBus.connect(insMaster);
+    insMaster.connect(comp);comp.connect(insCtx.destination);
+    // a short room: convolve with decaying noise for a little space
+    const rl=Math.round(insCtx.sampleRate*1.1),rb=insCtx.createBuffer(2,rl,insCtx.sampleRate);
+    for(let c=0;c<2;c++){const rd=rb.getChannelData(c);for(let i=0;i<rl;i++)rd[i]=(Math.random()*2-1)*Math.pow(1-i/rl,3)}
+    const conv=insCtx.createConvolver();conv.buffer=rb;
+    const wet=insCtx.createGain();wet.gain.value=0.22;
+    insMaster.connect(conv);conv.connect(wet);wet.connect(comp);
+    insPreload();
+  }
+  if(insCtx.state==='suspended')insCtx.resume();
+  return insCtx;
+}
+/* Builds the guitar strings in idle time, so the first pluck is not delayed. */
+function insPreload(){
+  const notes=[];for(let m=36;m<=72;m++)notes.push(m);
+  let i=0;
+  const step=()=>{const end=performance.now()+12;while(i<notes.length&&performance.now()<end){insPluckBuffer(notes[i]);i++}if(i<notes.length)setTimeout(step,30)};
+  setTimeout(step,200);
+}
+let insBus=null;
+function insSetVolume(v){INS.volume=Math.max(0,Math.min(1,Number(v)||0));if(insMaster)insMaster.gain.value=INS.volume}
+/* Piano: each key is struck strings (two slightly detuned per note), each string a bank of partials.
+   Partials are stretched (stiff-string inharmonicity) and higher ones die faster, plus a short hammer click. */
+function insPianoVoice(midi,when){
+  const ctx=insCtx,t=when===undefined?ctx.currentTime:when,f0=insFreq(midi);
+  const B=midi<50?0.0006:midi<70?0.0002:0.00008; // stiffness: bass strings are stiffer
+  const bus=ctx.createGain();bus.gain.value=1;bus.connect(insBus);
+  const nodes=[];
+  const strings=[1,1.0016];           // two strings per note, a touch out of tune: the natural shimmer
+  const vel=0.55;                     // a fixed, medium strike
+  strings.forEach(det=>{
+    for(let n=1;n<=9;n++){
+      const fn=f0*det*n*Math.sqrt(1+B*n*n);
+      if(fn>ctx.sampleRate/2.2)break;
+      const amp=vel*Math.pow(n,-1.15)*(n===1?1:0.9);
+      const decay=(n===1?3.4:2.6)/(1+0.55*n); // seconds to fade, higher partials fade faster
+      const env=ctx.createGain();
+      env.gain.setValueAtTime(0.0001,t);
+      env.gain.linearRampToValueAtTime(amp*0.4,t+0.003);
+      env.gain.exponentialRampToValueAtTime(amp*0.12,t+0.25);
+      env.gain.exponentialRampToValueAtTime(0.0001,t+decay);
+      env.connect(bus);
+      const o=ctx.createOscillator();o.type='sine';o.frequency.value=fn;o.connect(env);o.start(t);o.stop(t+decay+0.05);
+      nodes.push(o);
+    }
+  });
+  // hammer click: a few milliseconds of band-passed noise
+  const nLen=Math.round(ctx.sampleRate*0.02);const nb=ctx.createBuffer(1,nLen,ctx.sampleRate);const nd=nb.getChannelData(0);
+  for(let i=0;i<nLen;i++)nd[i]=(Math.random()*2-1)*Math.exp(-i/(nLen*0.18));
+  const ns=ctx.createBufferSource();ns.buffer=nb;const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=Math.min(4200,f0*6);bp.Q.value=0.9;
+  const ng=ctx.createGain();ng.gain.value=0.28;ns.connect(bp);bp.connect(ng);ng.connect(bus);ns.start(t);
+  return{stop(at){const n=at===undefined?ctx.currentTime:at;
+    // damper: the sound fades quickly once the key is released
+    bus.gain.cancelScheduledValues(n);bus.gain.setValueAtTime(bus.gain.value,n);bus.gain.linearRampToValueAtTime(0.0001,n+0.18);
+    nodes.forEach(o=>{try{o.stop(n+0.2)}catch(e){}});
+  }};
+}
+/* Guitar: Karplus-Strong string with a fractional-length delay so every fret is in tune, damped per string,
+   with a pick attack. Built once per note and cached. */
+function insPluckBuffer(midi){
+  if(insPluck.has(midi))return insPluck.get(midi);
+  const ctx=insCtx,sr=ctx.sampleRate,f=insFreq(midi),P=sr/f;
+  const T60=midi<50?4.4:midi<64?3.6:3.0;                 // seconds for a string to fall about 60 dB
+  const len=Math.round(sr*(T60+0.4));
+  const buf=ctx.createBuffer(1,len,sr),x=buf.getChannelData(0);
+  // the loop averages two neighbours, which adds half a sample of delay; the rest is a fractional delay
+  const D=P-0.5,g=Math.exp(-6.9/(f*T60));                 // loop gain set so the decay time is the same for every pitch
+  const start=Math.ceil(P)+2;
+  for(let i=0;i<start;i++){x[i]=(Math.random()*2-1)*(1-i/(start*1.6))}   // pick attack: noise that softens
+  const at=pos=>{const i0=Math.floor(pos),fr=pos-i0;return x[i0]*(1-fr)+x[i0+1]*fr};
+  for(let n=start;n<len;n++){
+    const pos=n-D;
+    x[n]=g*0.5*(at(pos)+at(pos-1));
+  }
+  let peak=0;for(let i=0;i<len;i++)peak=Math.max(peak,Math.abs(x[i]));
+  if(peak>0)for(let i=0;i<len;i++)x[i]=x[i]/peak*0.85;
+  insPluck.set(midi,buf);return buf;
+}
+function insPluckAt(midi,when){
+  const ctx=insCtx;const src=ctx.createBufferSource();src.buffer=insPluckBuffer(midi);
+  const g=ctx.createGain();g.gain.value=0.9;src.connect(g);g.connect(insBus);src.start(when===undefined?ctx.currentTime:when);
+}
+/* Records a note while the take is recording. */
+function insNoteOn(midi,inst,pid){
+  const ctx=insAudio();if(!ctx)return;
+  let ev=null;
+  if(INS.recording&&!INS.playing){ev={t:ctx.currentTime-INS.t0,midi,inst,dur:inst==='guitar'?0:null};INS.take.push(ev)}
+  if(inst==='piano'){const v=insPianoVoice(midi);INS.held.set(pid,{midi,inst,voice:v,ev,t:ctx.currentTime})}
+  else{insPluckAt(midi);INS.held.set(pid,{midi,inst,voice:null,ev,t:ctx.currentTime})}
+  insHighlight();
+}
+function insNoteOff(pid){
+  const h=INS.held.get(pid);if(!h)return;INS.held.delete(pid);
+  if(h.voice)h.voice.stop();
+  if(h.ev&&h.ev.dur===null)h.ev.dur=Math.max(0.05,insCtx.currentTime-INS.t0-h.ev.t);
+  insHighlight();
+}
+function insHighlight(){document.querySelectorAll('[data-midi]').forEach(el=>{const on=[...INS.held.values()].some(h=>h.midi===Number(el.dataset.midi)&&h.inst===el.dataset.inst);el.classList.toggle('on',on)})}
+function insRecord(){
+  if(INS.playing)insStopPlay();
+  const ctx=insAudio();if(!ctx){toast('Sound is not available in this browser');return}
+  if(INS.recording){INS.recording=false}
+  else{INS.take=[];INS.recording=true;INS.t0=ctx.currentTime}
+  render();
+}
+function insStopRec(){if(INS.recording){INS.recording=false;render()}}
+function insStopPlay(){
+  INS.playTimers.forEach(clearTimeout);INS.playTimers=[];
+  INS.live.forEach(v=>{try{v.stop()}catch(e){}});INS.live=[];
+  INS.playing=false;render();
+}
+function insPlay(){
+  if(INS.recording)insStopRec();
+  if(!INS.take.length){toast('Record something first');return}
+  const ctx=insAudio();if(!ctx)return;
+  insStopPlay();INS.playing=true;
+  const start=ctx.currentTime+0.05;let end=0;
+  INS.take.forEach(e=>{
+    const at=start+e.t;
+    if(e.inst==='piano'){const v=insPianoVoice(e.midi,at);const off=e.dur??1;v.stop(at+off);INS.live.push(v);end=Math.max(end,e.t+off)}
+    else{insPluckAt(e.midi,at);end=Math.max(end,e.t+1.5)}
+  });
+  INS.playTimers.push(setTimeout(()=>{INS.playing=false;INS.live=[];render()},(end+0.4)*1000));
+  render();
+}
+function insClear(){if(INS.playing)insStopPlay();INS.take=[];INS.recording=false;render();toast('Take cleared')}
+function insOctave(d){INS.base=Math.max(36,Math.min(60,INS.base+12*d));render()}
+function insTab(t){INS.tab=t==='guitar'?'guitar':'piano';render()}
+function insStrum(dir){
+  const ctx=insAudio();if(!ctx)return;
+  const frets=INS.chord?INS_CHORDS[INS.chord]:null;
+  const order=INS_GUITAR_STRINGS.map((m,i)=>i);if(dir==='up')order.reverse();
+  let k=0;const now=ctx.currentTime;
+  order.forEach(i=>{
+    const fret=frets?frets[i]:0;if(frets&&fret<0)return;
+    const midi=INS_GUITAR_STRINGS[i]+fret;const at=now+k*0.035;k++;
+    insPluckAt(midi,at);
+    if(INS.recording)INS.take.push({t:at-INS.t0,midi,inst:'guitar',dur:0});
+  });
+}
+function insChord(name){INS.chord=name;render();insStrum('down')}
+function insKeyboardDown(e){
+  if(window.nav?.()!=='instruments')return;
+  if(e.target&&e.target.closest?.('input,textarea,select,[contenteditable]'))return;
+  if(INS.tab!=='piano')return;
+  const k=e.key.toLowerCase();if(!(k in INS_KEYS))return;
+  e.preventDefault();if(e.repeat||INS.keys.has(k))return;
+  INS.keys.add(k);insNoteOn(INS.base+INS_KEYS[k],'piano','k:'+k);
+}
+function insKeyboardUp(e){
+  const k=e.key.toLowerCase();if(!INS.keys.has(k))return;
+  INS.keys.delete(k);insNoteOff('k:'+k);
+}
+function insInit(){
+  if(window.__insInit)return;window.__insInit=true;
+  addEventListener('keydown',insKeyboardDown);addEventListener('keyup',insKeyboardUp);
+  addEventListener('pointerup',e=>insNoteOff('p:'+e.pointerId));
+  addEventListener('pointercancel',e=>insNoteOff('p:'+e.pointerId));
+  document.addEventListener('pointerdown',e=>{
+    const el=e.target.closest?.('[data-midi][data-inst]');if(!el||!window.nav||window.nav()!=='instruments')return;
+    e.preventDefault();insNoteOn(Number(el.dataset.midi),el.dataset.inst,'p:'+e.pointerId);
+  });
+  document.addEventListener('pointerover',e=>{ // slide between keys while a finger or mouse button is down
+    const h=INS.held.get('p:'+e.pointerId);if(!h)return;
+    const el=e.target.closest?.('[data-midi][data-inst]');if(!el||Number(el.dataset.midi)===h.midi)return;
+    insNoteOff('p:'+e.pointerId);insNoteOn(Number(el.dataset.midi),el.dataset.inst,'p:'+e.pointerId);
+  });
+}
+function insKeysHtml(){
+  const notes=[];for(let m=INS.base;m<=INS.base+24;m++)notes.push(m);
+  const whites=notes.filter(m=>![1,3,6,8,10].includes(m%12));
+  const pct=100/whites.length;
+  const keys=whites.map(m=>`<button type="button" class="ins-white" data-midi="${m}" data-inst="piano" aria-label="${INS_NOTE_NAMES[m%12]}${Math.floor(m/12)-1}"></button>`).join('');
+  const blacks=notes.filter(m=>[1,3,6,8,10].includes(m%12)).map(m=>{
+    const before=whites.indexOf(m-1);return `<button type="button" class="ins-black" data-midi="${m}" data-inst="piano" style="left:calc(${(before+1)*pct}% - ${pct*0.3}%);width:${pct*0.6}%" aria-label="${INS_NOTE_NAMES[m%12]}${Math.floor(m/12)-1}"></button>`;
+  }).join('');
+  return `<div class="ins-keys" role="group" aria-label="Piano keys">${keys}${blacks}</div>`;
+}
+function insFretHtml(){
+  const frets=INS.chord?INS_CHORDS[INS.chord]:null;
+  // High E on top, like a guitar held in front of you. Chord arrays run low E to high E.
+  const rows=INS_GUITAR_STRINGS.map((base,i)=>({base,i})).reverse().map(({base,i})=>{
+    let cells='';for(let f=0;f<=12;f++){
+      const on=frets&&frets[i]===f;
+      cells+=`<button type="button" class="ins-fret${on?' on':''}" data-midi="${base+f}" data-inst="guitar" aria-label="${['E','A','D','G','B','E'][i]} string, fret ${f}"></button>`;
+    }
+    return `<div class="ins-string"><span class="ins-sname">${['E','A','D','G','B','E'][i]}</span>${cells}</div>`;
+  }).join('');
+  return `<div class="ins-board">${rows}</div>`;
+}
+function viewInstruments(){
+  const ctx=insCtx;const count=INS.take.length;
+  const len=count?Math.max(...INS.take.map(e=>e.t+(e.dur||0))):0;
+  const status=INS.recording?'Recording. Press Stop when you are done.':count?`Take: ${count} note${count===1?'':'s'}, ${len.toFixed(1)} s`:'Nothing recorded yet';
+  const low=INS.base<=36, high=INS.base>=60;
+  const body=INS.tab==='guitar'
+    ?`<div class="ins-row"><button class="btn primary" type="button" onclick="insStrum('down')">Strum down</button><button class="btn" type="button" onclick="insStrum('up')">Strum up</button></div><div class="ins-chords" role="group" aria-label="Chords">${Object.keys(INS_CHORDS).map(c=>`<button type="button" class="btn mini${INS.chord===c?' primary':''}" onclick="insChord('${c}')">${c}</button>`).join('')}<button type="button" class="btn mini" onclick="INS.chord=null;render()">No chord</button></div><p class="quiet">Tap a chord to strum it, or tap any fret to pluck one string.</p>${insFretHtml()}`
+    :`<div class="ins-row"><button class="btn mini" type="button" onclick="insOctave(-1)" ${low?'disabled':''}>Octave down</button><span class="quiet">Starts at ${INS_NOTE_NAMES[INS.base%12]}${Math.floor(INS.base/12)-1}</span><button class="btn mini" type="button" onclick="insOctave(1)" ${high?'disabled':''}>Octave up</button></div>${insKeysHtml()}<p class="quiet">Works with the keyboard too: A S D F G H J K are white keys, W E T Y U are black keys.</p>`;
+  return `<div class="page instruments-page"><div class="eyebrow">Music</div><div class="h1">Piano and guitar</div><div class="lead">Play, record a take and listen back. Works in the browser, with no recordings kept.</div>
+  <section class="section panel"><div class="panel-header"><h2>${INS.tab==='guitar'?'Guitar':'Piano'}</h2><small>${status}</small><button class="btn mini ins-exit" type="button" onclick="setNav('today')">Exit</button></div>
+  <div class="pad"><nav class="tabs" aria-label="Instrument"><button type="button" class="tab${INS.tab==='piano'?' active':''}" aria-pressed="${INS.tab==='piano'}" onclick="insTab('piano')">Piano</button><button type="button" class="tab${INS.tab==='guitar'?' active':''}" aria-pressed="${INS.tab==='guitar'}" onclick="insTab('guitar')">Guitar</button></nav>
+  <div class="ins-row ins-transport"><button class="btn ${INS.recording?'danger':''}" type="button" onclick="insRecord()" aria-pressed="${INS.recording}">${INS.recording?'Stop recording':'● Record'}</button><button class="btn" type="button" onclick="insPlay()" ${count&&!INS.recording?'':'disabled'}>Play take</button><button class="btn" type="button" onclick="insStopPlay()" ${INS.playing?'':'disabled'}>Stop playback</button><button class="btn ghost" type="button" onclick="insClear()" ${count?'':'disabled'}>Clear take</button></div>
+  <label class="ins-vol"><span class="quiet">Volume</span><input type="range" min="0" max="1" step="0.05" value="${INS.volume}" oninput="insSetVolume(this.value)" aria-label="Volume"></label>
+  ${body}</div></section>
+  <section class="section panel instruments-foot"><div class="quiet" style="padding:14px 16px">Your take is kept only while this page is open. Reload the page and it is cleared.</div></section></div>`;
+}
+Object.assign(window,{viewInstruments,insAudio,insPluckBuffer,insTab,insRecord,insPlay,insStopPlay,insClear,insOctave,insStrum,insChord,insSetVolume,INS});
+insInit();
+
 function viewLoans(){
   const all=state.loans||[];
   const loans=all.filter(l=>l.status!=='Closed');
@@ -8723,7 +8986,7 @@ const groups=[
  ['Plan and review','Direction, reviews and what is next',false,[['goals','Goals','Roadmaps & milestones'],['retro','Life retro','Wins and actions, on the 15th and 30th'],['progress','Progress','XP, streaks, weekly review'],['packing','Packing lists','Trip checklists from templates'],['calendar','Calendar','Month view & aggregation'],['reminders','Reminders','Alarms & notifications']]],
  ['Money','Budgets and shared costs',false,[['money','Money','Budgets, decisions, reality'],['split','Split','Shared expenses & settle up']]],
  ['Loans and investing','EMIs, prepayments and growth planning',false,[['loans','Loans','EMI, interest, prepayments, closing'],['invest','Invest','Monthly growth planner and best option']]],
- ['Learn and make','Study, music and small tools',false,[['study','Study & research','Games and notes to learn from'],['music','Music','MP3s played in place, stats'],['prompts','Prompt builder','Structured prompts from a short form'],['convert','Converter','Length, weight, volume, speed, area, time, data, temperature'],['timer','Time tools','Countdown & stopwatch'],['cards','Flashcards','Spaced review in colour-coded decks'],['studycards','Study flashcards','Cards from the five study modules'],['sky','Night sky','Stars and planets, simulated']]],
+ ['Learn and make','Study, music and small tools',false,[['study','Study & research','Games and notes to learn from'],['music','Music','MP3s played in place, stats'],['instruments','Instruments','Piano and guitar: play, record and listen back'],['prompts','Prompt builder','Structured prompts from a short form'],['convert','Converter','Length, weight, volume, speed, area, time, data, temperature'],['timer','Time tools','Countdown & stopwatch'],['cards','Flashcards','Spaced review in colour-coded decks'],['studycards','Study flashcards','Cards from the five study modules'],['sky','Night sky','Stars and planets, simulated']]],
  ['Data and system','Memory, backups, activity and preferences',false,[['memory','Memory','Notes, history, recovery'],['vault','Vault','Backup, checkpoints, restore'],['rules','Agent activity','Suggestions & rule inspector'],['settings','Settings','Preferences & data controls'],['legal','Legal','Source-of-truth legal copy']]]
 ];
 const total=groups.reduce((n,g)=>n+g[3].length,0);
@@ -10500,7 +10763,7 @@ function viewStudy(){
 }
 function workspaceTiles(){return [['dog','Dog training','Care, training, health'],['music','Music','MP3s played in place, stats']]}function viewDog(){if(!window.DogCompanion)return '<div class="page"><div class="lead">The dog training module did not load.</div></div>';try{return window.DogCompanion.view()}catch(e){console.error('dog view failed',e);return '<div class="page"><div class="eyebrow">Dog training</div><div class="h1">This page could not be shown.</div><div class="lead">Switch to Existing setup in Settings, or reload the page. Details are in the browser console.</div></div>'}}function initDogCompanion(){if(window.DogCompanion)window.DogCompanion.init({getState:()=>state,commit:()=>{persist();render()},refresh:()=>render(),toast:toast,isActive:()=>true,openModal:openModal,closeModal:closeModal})}/* Deep links from iOS Shortcuts: #/capture?text=... adds an Inbox task. The link is read once, the hash is cleared, and the capture waits until the app is unlocked and ready. */function parseDeepLink(){const h=location.hash||'';if(!h.startsWith('#/capture'))return;const q=h.indexOf('?');const params=new URLSearchParams(q>=0?h.slice(q+1):'');const text=String(params.get('text')||'').replace(/[\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().slice(0,500);if(text)window.__pendingCapture=text;try{history.replaceState(null,'',location.pathname+location.search+'#/today')}catch(e){location.hash='#/today'}}function flushDeepLink(){const t=window.__pendingCapture;if(!t)return;if(!betaAck()||!state||state.vault?.locked||window.__asosReadOnly)return;window.__pendingCapture=null;state.tasks.unshift({id:uid('tsk'),title:t,desc:'',priority:'Medium',energy:'Light',due:null,status:'Inbox',important:false,urgent:false,scheduled:false,goalId:null,tags:[],timeSpent:0,subtasks:[],images:[],repeat:'none'});state.events.push({type:'TASK_CREATED',at:Date.now()});persist();toast('Captured to Inbox')}
 function ensureStudyBubble(){let a=document.getElementById('study-bubble');if(!a){a=document.createElement('a');a.id='study-bubble';a.className='study-bubble';a.href='study.html';a.setAttribute('aria-label','Open Study');a.title='Study';a.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5C5 4.4 7.5 4.4 11 6v13c-3.5-1.6-6-1.6-8-.5zM21 5.5C19 4.4 16.5 4.4 13 6v13c3.5-1.6 6-1.6 8-.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>';document.body.appendChild(a)}a.hidden=!betaAck();}
-function render(){ensureStudyBubble();if(isMinimalMode()){renderMinimal();return}parseDeepLink();flushDeepLink();if(rollBudgetCycles())persist();applyTypographyAndTimezone();applyTheme();saveAppearanceSnapshot();const n=nav();const y=lastRoute===n?window.scrollY:0;let c='';if(n==='today')c=viewToday();else if(n==='work')c=viewWork();else if(n==='focus')c=viewFocus();else if(n==='plan')c=viewPlan();else if(n==='more')c=moreIndex();else if(n==='goals')c=viewGoals();else if(n==='life')c=viewLife();else if(n==='money')c=viewMoney();else if(n==='loans')c=viewLoans();else if(n==='invest')c=viewInvest();else if(n==='music')c=(typeof window.viewMusic==='function'?window.viewMusic():'<div class="page"><div class="lead">Music did not load.</div></div>');else if(n==='journal')c=viewJournal();else if(n==='memory')c=viewMemory();else if(n==='progress')c=viewProgress();else if(n==='rules')c=viewRules();else if(n==='vault')c=viewVault();else if(n==='meditate')c=viewMeditate();else if(n==='calendar')c=viewCalendar();else if(n==='reminders')c=viewReminders();else if(n==='timer')c=viewTimer();else if(n==='convert')c=viewConvert();else if(n==='cards')c=viewCards();else if(n==='studycards')c=viewFlashcards();else if(n==='packing')c=viewPacking();else if(n==='prompts')c=viewPrompts();else if(n==='dog')c=viewDog();else if(n==='study')c=viewStudy();else if(n==='diet')c=(window.DietModule?window.DietModule.view():'<div class="page"><div class="lead">Diet did not load.</div></div>');else if(n==='split'||n.startsWith('split/'))c=splitViewRoute(n);else if(n==='retro')c=viewRetro();else if(n==='timeline')c=viewDayTimeline();else if(n==='settings')c=viewSettings();else if(n==='legal')c=viewLegal();else c=viewToday();document.getElementById('app').innerHTML=!betaAck()?betaScreen():state.vault.locked?lockScreen():renderShell(c);bindDelegatedInteractions();if(!state.focus.active)document.title='AstralSurge OS';lastRoute=n;window.scrollTo(0,y);tickClock();if(document.querySelectorAll)document.querySelectorAll('.heat-wrap').forEach(e=>e.scrollLeft=e.scrollWidth);if(timerHandle)clearInterval(timerHandle);if(state.focus.active)timerHandle=setInterval(tick,1000);refreshStorageHealth()}
+function render(){ensureStudyBubble();if(isMinimalMode()){renderMinimal();return}parseDeepLink();flushDeepLink();if(rollBudgetCycles())persist();applyTypographyAndTimezone();applyTheme();saveAppearanceSnapshot();const n=nav();const y=lastRoute===n?window.scrollY:0;let c='';if(n==='today')c=viewToday();else if(n==='work')c=viewWork();else if(n==='focus')c=viewFocus();else if(n==='plan')c=viewPlan();else if(n==='more')c=moreIndex();else if(n==='goals')c=viewGoals();else if(n==='life')c=viewLife();else if(n==='money')c=viewMoney();else if(n==='loans')c=viewLoans();else if(n==='invest')c=viewInvest();else if(n==='music')c=(typeof window.viewMusic==='function'?window.viewMusic():'<div class="page"><div class="lead">Music did not load.</div></div>');else if(n==='instruments')c=viewInstruments();else if(n==='journal')c=viewJournal();else if(n==='memory')c=viewMemory();else if(n==='progress')c=viewProgress();else if(n==='rules')c=viewRules();else if(n==='vault')c=viewVault();else if(n==='meditate')c=viewMeditate();else if(n==='calendar')c=viewCalendar();else if(n==='reminders')c=viewReminders();else if(n==='timer')c=viewTimer();else if(n==='convert')c=viewConvert();else if(n==='cards')c=viewCards();else if(n==='studycards')c=viewFlashcards();else if(n==='packing')c=viewPacking();else if(n==='prompts')c=viewPrompts();else if(n==='dog')c=viewDog();else if(n==='study')c=viewStudy();else if(n==='diet')c=(window.DietModule?window.DietModule.view():'<div class="page"><div class="lead">Diet did not load.</div></div>');else if(n==='split'||n.startsWith('split/'))c=splitViewRoute(n);else if(n==='retro')c=viewRetro();else if(n==='timeline')c=viewDayTimeline();else if(n==='settings')c=viewSettings();else if(n==='legal')c=viewLegal();else c=viewToday();document.getElementById('app').innerHTML=!betaAck()?betaScreen():state.vault.locked?lockScreen():renderShell(c);bindDelegatedInteractions();if(!state.focus.active)document.title='AstralSurge OS';lastRoute=n;window.scrollTo(0,y);tickClock();if(document.querySelectorAll)document.querySelectorAll('.heat-wrap').forEach(e=>e.scrollLeft=e.scrollWidth);if(timerHandle)clearInterval(timerHandle);if(state.focus.active)timerHandle=setInterval(tick,1000);refreshStorageHealth()}
 
 
 // Preserve legacy restore UI but support encrypted backups.
