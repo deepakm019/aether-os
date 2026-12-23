@@ -262,6 +262,13 @@ iframe{width:100%;min-height:360px;border:1px solid var(--line);border-radius:va
       "header.quest-hud>.quest-hud-copy{flex:none!important;min-height:0!important;height:auto!important;margin:0!important}" +
       "header.top,header.quest-hud{box-shadow:none!important;background:transparent!important;border-color:transparent!important}" +
       "}";
+    /* Study content sits on a fixed neutral surface so chapter tiles, chapter detail and content cards
+       read the same in every app theme (light, dark or palette). */
+    css += ".chtile,.agx-card,#chdetail,.qcard,.card,.panel,.agx-panel,.agx-q,.agx-stat,.quest-stat,.quest-hud{" +
+      "background:#1d2129 !important;color:#eceff4 !important;border-color:#3a4150 !important;box-shadow:none !important}" +
+      ".chtile *,.agx-card *,#chdetail *,.qcard *,.card *,.panel *,.agx-panel *,.agx-q *{color:inherit}" +
+      ".chtile .muted,#chdetail .muted,.qcard .muted,.card .muted,.panel .muted,.agx-panel .muted,.agx-q .muted,.chtile small,#chdetail small{color:#b8c0cc !important}" +
+      ".chtile:hover,.chtile:focus-visible,.agx-card:hover,.agx-card:focus-visible{border-color:#7c8aa8 !important}";
     return css;
   }
   // Reading layout for phones: larger text, comfortable line height, wrapped code and tables,
