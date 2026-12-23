@@ -1323,7 +1323,7 @@ html .minimal-app input.minimal-control[type=date]{height:50px;min-height:50px;p
  .checkin-card .ck-row{padding:6px 0}
  .checkin-card .field-help{font-size:12px;margin:0}
  .review-hero .morning-body .field-help{font-size:12px;margin:0}
- .review-hero .panel-header{padding:0 0 8px;margin:0 0 10px}
+ .review-hero .panel-header{padding:14px 16px 10px;margin:0 0 12px}
  .review-hero .morning-body .btn{min-height:44px}
  .today-page section.grid-2:has(> .panel > .quick-actions){border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;margin:18px 0 10px}
 .today-page .quick-actions{margin:0}
@@ -1822,7 +1822,63 @@ html[data-theme="light"] .row-title{color:#0f1216;font-weight:700}
       lockInEnd: isDateKey(x.lockInEnd) ? String(x.lockInEnd) : null,
       freePrepayPct: clamp(Number(x.freePrepayPct) || 0, 0, 100),
       status: x.status === 'Closed' ? 'Closed' : 'Active',
-      closedOn: isDateKey(x.closedOn) ? String(x.closedOn) : null
+      closedOn: isDateKey(x.closedOn) ? String(x.closedOn) : null,
+      prepayments: normalizePrepayments(x.prepayments)
+    };
+  }
+
+  // Logged prepayments: lump sums paid after the balance date. Each one lowers the balance in its month;
+  // the EMI stays the same, so the loan ends sooner. Payments dated before the balance date are already in it.
+  function monthIndexFrom(startKey, dateKey) {
+    var a = String(startKey).split('-').map(Number), b = String(dateKey).split('-').map(Number);
+    return (b[0] - a[0]) * 12 + (b[1] - a[1]) + 1;
+  }
+  function normalizePrepayments(list) {
+    return (Array.isArray(list) ? list : []).slice(0, 200).map(function (x) {
+      var amt = round2(Number(x && x.amount));
+      if (!x || !isDateKey(x.date) || !(amt > 0)) return null;
+      return { id: String(x.id || ('pp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6))), date: String(x.date), amount: amt };
+    }).filter(Boolean).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+  }
+  function lumpsFor(loan, todayKey) {
+    var start = loan.asOf || todayKey, out = [];
+    (loan.prepayments || []).forEach(function (x) {
+      var m = monthIndexFrom(start, x.date);
+      if (m >= 1 && m <= MAX_MONTHS && x.amount > 0) out.push({ month: m, amount: Number(x.amount) });
+    });
+    return out;
+  }
+  // Month-by-month schedule at a fixed EMI, with lump sums applied after that month's EMI.
+  function scheduleWithLumps(principal, annualPct, payment, lumps) {
+    var P = Number(principal), E = Number(payment), r = monthlyRate(annualPct);
+    var byMonth = {};
+    lumps.forEach(function (x) { byMonth[x.month] = (byMonth[x.month] || 0) + x.amount; });
+    var rows = [], bal = P, totalInterest = 0, applied = 0;
+    for (var m = 1; m <= MAX_MONTHS && bal > 0.005; m++) {
+      var interest = bal * r;
+      var pay = Math.min(E, bal + interest);
+      var princ = pay - interest;
+      bal = Math.max(0, bal - princ);
+      var extra = Math.min(byMonth[m] || 0, bal);
+      bal -= extra;
+      applied += extra;
+      totalInterest += interest;
+      rows.push({ month: m, payment: pay, interest: interest, principal: princ + extra, prepaid: extra, balance: bal });
+    }
+    return { rows: rows, totalInterest: totalInterest, months: rows.length, applied: applied, truncated: bal > 0.005 };
+  }
+  // Same loan with and without the logged prepayments, both at the loan's current EMI.
+  function prepayComparison(loan, todayKey) {
+    var s = summarize(loan);
+    if (!isFinite(s.totalInterest) || !(s.emi > 0)) return null;
+    var lumps = lumpsFor(loan, todayKey);
+    var base = scheduleWithLumps(loan.principal, loan.rate, s.emi, []);
+    var withP = scheduleWithLumps(loan.principal, loan.rate, s.emi, lumps);
+    return {
+      count: lumps.length, emi: s.emi, base: base, withP: withP,
+      applied: withP.applied,
+      saved: base.totalInterest - withP.totalInterest,
+      monthsSaved: base.months - withP.months
     };
   }
 
@@ -1968,6 +2024,7 @@ html[data-theme="light"] .row-title{color:#0f1216;font-weight:700}
   }
 
   root.LoanMath = {
+    normalizePrepayments: normalizePrepayments, prepayComparison: prepayComparison, lumpsFor: lumpsFor,
     LOAN_TYPES: LOAN_TYPES, RATE_TYPES: RATE_TYPES, PENALTY_TYPES: PENALTY_TYPES, PENALTY_BASES: PENALTY_BASES,
     PREPAY_MODES: PREPAY_MODES, MAX_MONTHS: MAX_MONTHS, MAX_RATE: MAX_RATE, MAX_PENALTY_PCT: MAX_PENALTY_PCT,
     round2: round2, monthlyRate: monthlyRate, emi: emi, tenureFromEmi: tenureFromEmi, schedule: schedule,
@@ -6925,12 +6982,43 @@ function viewLoans(){
   const closed=all.filter(l=>l.status==='Closed');
   return `<div class="page"><div class="eyebrow">Money</div><div class="h1">Loans</div><div class="lead">See what each loan really costs, when it ends, and what prepaying or closing it would save. Enter balances as of today.</div><div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" onclick="openBestOption()">Find my best option</button><button class="btn" type="button" onclick="setNav('invest')">Invest planner</button></div><section class="section panel"><div class="panel-header"><h2>Your loans</h2><button class="btn mini primary" onclick="openModal(loanModal)">+ Add loan</button></div>${loans.length?`<div class="list">${loans.map(loanCardHtml).join('')}</div>`:'<div class="empty"><strong>No open loans.</strong>Add one to see its EMI, total interest and payoff date.</div>'}${closed.length?`<div class="quiet" style="margin-top:12px">Closed: ${closed.map(l=>`${esc(l.name)} on ${dateShort(l.closedOn)}`).join(' · ')}</div>`:''}</section>${loanOverviewHtml(loans)}<section class="section panel"><div class="panel-header"><h2>Loan calculator</h2><small>nothing is saved</small></div><div class="loan-calc">${loanCalcForm()}<div id="loan-calc-out" aria-live="polite">${loanCalcResult()}</div>${loanStartCmpBlock()}</div></section>${loanSettingsHtml()}<section class="section panel"><div class="quiet">Estimates from the numbers you enter. Lenders may round or charge fees differently, so check your loan statement before you decide.</div></section></div>`;
 }
+function prepayPanelHtml(l,cmp){
+  const bal=l.asOf||today;
+  const list=(l.prepayments||[]).map(x=>`<div class="row"><div class="row-main"><div class="row-title">${loanMoney(x.amount)} paid ${dateShort(x.date)}</div><div class="row-meta">${x.date<bal?'Before the balance date, already in it':'Reduces the balance from this month'}</div></div><button class="btn ghost" type="button" onclick="removeLoanPrepay('${l.id}','${x.id}')">Remove</button></div>`).join('');
+  const form=`<form class="form" onsubmit="addLoanPrepay(event,'${l.id}')"><div class="grid grid-2"><div class="field"><label for="lp-date">Date paid</label><input id="lp-date" name="date" type="date" required value="${today}"></div><div class="field"><label for="lp-amt">Amount (₹)</label><input id="lp-amt" name="amount" type="number" min="1" step="any" required></div></div><div class="row-actions" style="margin-top:10px"><button class="btn primary" type="submit">Add prepayment</button></div></form>`;
+  return `<h3 style="margin:18px 0 0">Prepayments you have made</h3><p class="quiet" style="margin:6px 0 10px">Log lump sums paid after the balance date above. The EMI stays the same and the balance chart updates.</p>${list?`<div class="list">${list}</div>`:''}${form}`;
+}
+function prepayResultHtml(l,cmp){
+  if(!cmp||!cmp.count)return '<p class="quiet" style="margin:14px 0 0">Log a prepayment above to see the balance with and without it, and how much it saves.</p>';
+  const n=Math.max(cmp.base.rows.length,cmp.withP.rows.length)+1;
+  const pad=rows=>{const a=[Number(l.principal)];rows.forEach(r=>a.push(r.balance));while(a.length<n)a.push(0);return a};
+  const step=n>60?24:12;const ticks=[];for(let i=0;i<n;i+=step)ticks.push({i,text:i===0?'Now':`${i/12} yr`});
+  const saved=cmp.saved>0.005?`Your ${loanMoney(cmp.applied)} of prepayments saves ${loanMoney(cmp.saved)} in interest and finishes the loan ${fmtTenure(Math.max(0,cmp.monthsSaved))} sooner, with the EMI unchanged.`:'These prepayments do not change the interest at this EMI.';
+  return `<h3 style="margin:18px 0 0">With and without your prepayments</h3><p class="quiet" style="margin:6px 0 4px">${esc(saved)}</p>`+lineChartHtml({n,aria:'Balance with and without the logged prepayments',series:[{name:'Without prepayments',color:'#8a929c',values:pad(cmp.base.rows),dash:true},{name:'With your prepayments',color:'#7aa2ff',values:pad(cmp.withP.rows)}],fmtTip:loanMoney,tipTitle:i=>`Month ${i} · ${i===0?'today':monthLabelAhead(i)}`,xTicks:ticks,caption:'Touch, drag or hover to compare the two balances at any month.'});
+}
+function addLoanPrepay(e,id){
+  e.preventDefault();
+  const l=findLoan(id);if(!l)return;
+  const f=new FormData(e.target);
+  const date=String(f.get('date')||'');const amount=Number(f.get('amount'));
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){toast('Pick the date you paid');return}
+  if(!(amount>0)){toast('Enter an amount above zero');return}
+  l.prepayments=LoanMath.normalizePrepayments((l.prepayments||[]).concat([{id:uid('pp'),date,amount}]));
+  persist();openLoanSchedule(id);toast('Prepayment added');
+}
+function removeLoanPrepay(id,pid){
+  const l=findLoan(id);if(!l)return;
+  l.prepayments=(l.prepayments||[]).filter(x=>x.id!==pid);
+  persist();openLoanSchedule(id);toast('Prepayment removed');
+}
 function openLoanSchedule(id){
   const l=findLoan(id);if(!l)return;
   const s=LoanMath.summarize(l);
   if(s.neverRepays){toast('This EMI never clears the loan. Edit the loan first.');return}
-  const yrs=LoanMath.yearly(s.rows);
-  openDrawer(`<div class="eyebrow">Loan schedule</div><h2 style="margin:4px 0">${esc(l.name)}</h2><div class="quiet">EMI ${fmtMoneyOrDash(s.emi)} · ${s.truncated?'not cleared within 50 years':fmtTenure(s.months)+' to repay'}</div>${s.truncated?'':loanChartSvg(s.rows,l.principal,s.totalInterest,l.asOf||null)+yearlyBarsHtml(yrs)}<div class="table-wrap" style="margin-top:14px"><table class="table loan-sim"><thead><tr><th>Year</th><th>Paid</th><th>Interest</th><th>Principal</th><th>Left</th></tr></thead><tbody>${yrs.map(y=>`<tr><td>${y.year}</td><td>${loanMoney(y.payment)}</td><td>${loanMoney(y.interest)}</td><td>${loanMoney(y.principal)}</td><td>${loanMoney(y.balance)}</td></tr>`).join('')}</tbody></table></div><div class="row-actions" style="margin-top:14px"><button class="btn" onclick="closeDrawer()">Close</button></div>`);
+  const cmp=LoanMath.prepayComparison(l,today);
+  const view=cmp&&cmp.count?cmp.withP:s;
+  const yrs=LoanMath.yearly(view.rows);
+  openDrawer(`<div class="eyebrow">Loan schedule</div><h2 style="margin:4px 0">${esc(l.name)}</h2><div class="quiet">EMI ${fmtMoneyOrDash(s.emi)} · ${s.truncated?'not cleared within 50 years':fmtTenure(view.months)+' to repay'}${cmp&&cmp.count?' with your prepayments':''}</div>${s.truncated?'':loanChartSvg(view.rows,l.principal,view.totalInterest,l.asOf||null)+yearlyBarsHtml(yrs)}${prepayPanelHtml(l,cmp)}${prepayResultHtml(l,cmp)}<div class="table-wrap" style="margin-top:14px"><table class="table loan-sim"><thead><tr><th>Year</th><th>Paid</th><th>Interest</th><th>Principal</th><th>Left</th></tr></thead><tbody>${yrs.map(y=>`<tr><td>${y.year}</td><td>${loanMoney(y.payment)}</td><td>${loanMoney(y.interest)}</td><td>${loanMoney(y.principal)}</td><td>${loanMoney(y.balance)}</td></tr>`).join('')}</tbody></table></div><div class="row-actions" style="margin-top:14px"><button class="btn" onclick="closeDrawer()">Close</button></div>`);
 }
 /* Prepayment and closure simulator */
 function prepaySim(l){
@@ -7028,7 +7116,7 @@ function saveLoan(e,id){
   const draft={name:f.get('name'),type:f.get('type'),principal:Number(f.get('principal')),originalAmount:f.get('originalAmount')?Number(f.get('originalAmount')):null,rate:Number(f.get('rate')),rateType:f.get('rateType'),remainingMonths:Number(f.get('remainingMonths')),emi:f.get('emi')?Number(f.get('emi')):null,asOf:f.get('asOf')||today,penaltyType:f.get('penaltyType'),penaltyValue:Number(f.get('penaltyValue'))||0,penaltyBasis:f.get('penaltyBasis'),lockInEnd:f.get('lockInEnd')||null,freePrepayPct:Number(f.get('freePrepayPct'))||0};
   const errs=LoanMath.validateLoan(draft);
   if(errs.length){toast(errs[0]);return}
-  const clean=LoanMath.normalizeLoan({...draft,id:id||uid('ln'),status:existing?existing.status:'Active',closedOn:existing?existing.closedOn:null});
+  const clean=LoanMath.normalizeLoan({...draft,id:id||uid('ln'),status:existing?existing.status:'Active',closedOn:existing?existing.closedOn:null,prepayments:existing?existing.prepayments:[]});
   state.loans=state.loans||[];
   const i=id?state.loans.findIndex(x=>x.id===id):-1;
   if(i>=0)state.loans[i]=clean;else state.loans.push(clean);
@@ -8842,7 +8930,7 @@ const lists=state.packing||[],mine=state.packTemplates||[];
 const cards=lists.map(p=>{const done=p.items.filter(i=>i.done).length;return `<button type="button" class="deck-tile" style="--deck:var(--accent)" onclick="openPack('${p.id}')"><b>${esc(p.name)}</b><span>${done} of ${p.items.length} packed</span></button>`}).join('');
 const opts=packTemplateList().map(t=>`<option value="${esc(t.key)}">${esc(t.name)}${t.starter?'':' (mine)'}</option>`).join('');
 return `<div class="page"><div class="eyebrow">Travel</div><div class="h1">Pack without starting from zero.</div><div class="lead">Start a trip list from a template, then tick items off as you pack. Your own templates sit beside the starters.</div><section class="section panel pad"><div class="panel-header"><h2>New trip list</h2><small>copies the template into the trip</small></div><form class="deck-form" onsubmit="newPack(event)"><input name="name" maxlength="60" placeholder="Trip name, e.g. Lisbon in May" aria-label="Trip name"><select name="tpl" aria-label="Template">${opts}</select><button class="btn primary" type="submit">Create list</button></form></section><section class="section panel pad"><div class="panel-header"><h2>Trips</h2><small>${lists.length} lists</small></div>${lists.length?`<div class="deck-grid">${cards}</div>`:'<div class="field-help">No trip lists yet.</div>'}</section><section class="section panel pad"><div class="panel-header"><h2>My templates</h2><small>${mine.length} saved</small></div>${mine.map(t=>`<div class="row"><div class="row-main"><div class="row-title">${esc(t.name)}</div><div class="row-meta">${t.items.length} items</div></div><button class="btn mini ghost" onclick="deletePackTemplate('${t.id}')">Delete</button></div>`).join('')||'<div class="field-help">Add one below, or save a trip list as a template.</div>'}<form class="deck-form" style="margin-top:12px" onsubmit="addPackTemplate(event)"><input name="name" maxlength="60" placeholder="Template name, e.g. Ski weekend" aria-label="Template name" required><textarea name="items" rows="4" placeholder="One item per line" aria-label="Items" required></textarea><button class="btn" type="submit">Save template</button></form></section></div>`}
-Object.assign(window,{accountSignIn,accountSignOut,logMood,todayPromptSave,todayPromptSkip,addDeck,openDeck,backDecks,deleteDeck,addCard,deleteCard,startStudy,exitStudy,flipCard,gradeCard,newPack,openPack,packBack,togglePackItem,addPackItem,removePackItem,resetPack,deletePack,saveAsTemplate,addPackTemplate,deletePackTemplate});
+Object.assign(window,{addLoanPrepay,removeLoanPrepay,accountSignIn,accountSignOut,logMood,todayPromptSave,todayPromptSkip,addDeck,openDeck,backDecks,deleteDeck,addCard,deleteCard,startStudy,exitStudy,flipCard,gradeCard,newPack,openPack,packBack,togglePackItem,addPackItem,removePackItem,resetPack,deletePack,saveAsTemplate,addPackTemplate,deletePackTemplate});
 
 function viewProgress(){const done=state.events.filter(e=>e.type==='TASK_COMPLETED').length;const d=weeklyReviewData();return `<div class="page"><div class="eyebrow">Progress</div><div class="h1">Celebrate what actually happened.</div><div class="lead">Rewards reinforce real behavior. The weekly review turns raw activity into a useful reflection.</div>${weeklyReviewCard()}${moodTrendHtml()}<section class="section grid grid-3"><div class="panel metric"><div class="label">Level</div><div class="value">${levelInfo().lvl}</div><div class="trend">${state.xp} XP</div></div><div class="panel metric"><div class="label">Streak</div><div class="value">${state.streak}</div><div class="trend">days</div></div><div class="panel metric"><div class="label">Completed</div><div class="value">${done}</div><div class="trend">tasks recorded</div></div></section>${badgeShelf()}${activitySection()}</div>`}
 
