@@ -54,14 +54,14 @@ def test_instruments_piano_record_and_guitar(app_server):
 
         # Guitar: a chord highlights its frets; strumming does not error.
         page.locator("button", has_text="Guitar").first.click()
-        page.locator(".ins-chords button", has_text="G").first.click()
+        page.locator(".ins-chord", has_text="G").first.click()
         assert page.locator(".ins-fret.on").count() == 6
-        page.locator("button", has_text="Strum up").click()
+        page.locator(".ins-fretboard-wrap summary").click()
         page.locator(".ins-fret").nth(3).click()
         page.wait_for_timeout(150)
 
         # Clear the take.
-        page.locator("button", has_text="Clear take").click()
+        page.locator(".ins-transport button", has_text="Clear").click()
         assert page.locator("button", has_text="Play take").is_disabled()
 
         assert not errors, errors
@@ -128,4 +128,56 @@ def test_guitar_strings_are_in_tune_and_ring_out(app_server):
             assert abs(v["cents"]) < 8, f"note {m} is {v['cents']:.1f} cents off"
             assert v["late"] < v["early"] * 0.5, f"note {m} does not die away"
             assert v["late"] > 0.0005, f"note {m} dies too fast"
+        browser.close()
+
+
+def test_learn_mode_advances_on_right_notes_only(app_server):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        _open(page, app_server)
+        page.locator(".ins-song", has_text="Twinkle").locator("button", has_text="Learn").click()
+        page.wait_for_timeout(150)
+        assert page.evaluate("() => INS.learn.pos") == 0
+        assert page.locator(".ins-white.next, .ins-black.next").count() == 1
+        page.locator('.ins-white[data-midi="60"]').click()
+        page.wait_for_timeout(120)
+        assert page.evaluate("() => INS.learn.pos") == 1
+        page.locator('.ins-white[data-midi="64"]').click()   # wrong key: no change
+        page.wait_for_timeout(120)
+        assert page.evaluate("() => INS.learn.pos") == 1
+        page.locator(".ins-learn button").click()
+        assert page.evaluate("() => INS.learn") is None
+        assert not errors, errors
+        browser.close()
+
+
+def test_guitar_learn_and_thumb_strum_pad(app_server):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        _open(page, app_server)
+        page.locator("button", has_text="Guitar").first.click()
+        page.wait_for_timeout(150)
+        # the strum pad is on screen without scrolling on a phone
+        pad = page.locator("[data-strum-pad]").bounding_box()
+        assert pad["y"] + pad["height"] <= 844, "strum pad should be visible on a phone"
+        # sliding a thumb down the pad crosses every string
+        page.mouse.move(pad["x"] + pad["width"] / 2, pad["y"] + 4)
+        page.mouse.down()
+        for k in range(1, 12):
+            page.mouse.move(pad["x"] + pad["width"] / 2, pad["y"] + 4 + k * (pad["height"] - 8) / 11, steps=2)
+        page.mouse.up()
+        assert page.evaluate("() => Object.keys(INS.padLast).length") == 0
+        # the Learn walk-through for the pop chord loop
+        page.locator(".ins-song", has_text="Four-chord pop").locator("button", has_text="Learn").click()
+        for c in ["C", "G", "Am", "F"]:
+            page.locator(".ins-chord", has_text=c).first.click()
+            page.wait_for_timeout(100)
+        assert page.evaluate("() => INS.learn && INS.learn.pos") == 4
+        assert not errors, errors
         browser.close()

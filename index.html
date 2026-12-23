@@ -423,6 +423,33 @@ html[data-theme="light"] select[style*="background:#0f1216"]{background-image:ur
 .ins-fret.on:hover,.ins-fret:hover{background-color:#3a2f22}
 .instruments-page .ins-vol .quiet{min-width:58px}
 .ins-keys{touch-action:none}
+
+.ins-chord-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 8px}
+.ins-chord{min-height:56px;font-size:20px;font-weight:700;border-radius:14px;border:1px solid var(--line);background:#1d2128;color:#f0eee8;cursor:pointer;touch-action:manipulation}
+.ins-chord.on{background:#eee9dc;color:#17181a;border-color:#eee9dc}
+.ins-chord.next{outline:2px solid #7aa2ff;outline-offset:2px}
+.ins-thumb-row{margin:4px 0 0}.ins-small{min-height:40px}
+.ins-transport{flex-wrap:nowrap}.ins-transport .btn{flex:1 1 0;min-width:0;min-height:40px;padding:0 6px;font-size:14px;white-space:nowrap}
+.ins-pad{position:relative;height:clamp(150px,34vh,220px);border-radius:18px;background:linear-gradient(#2e2318,#171109);border:1px solid #4a3d2b;touch-action:none;user-select:none;-webkit-user-select:none;margin:10px 0;overflow:hidden;cursor:pointer}
+.ins-pad-lines{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-evenly;padding:0 16px;pointer-events:none}
+.ins-pad-lines span{display:block;height:2px;background:#d7cfbb;opacity:.75;border-radius:2px}
+.ins-pad-hint{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:12px;color:#c9c2af;pointer-events:none}
+.ins-fretboard-wrap{margin-top:6px}.ins-fretboard-wrap summary{cursor:pointer;color:var(--muted);font-size:13px;padding:6px 0}
+.ins-songs{margin-top:6px}.ins-song-list{display:grid;gap:8px}
+.ins-song{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:#1d2128;flex-wrap:wrap}
+.ins-song b{display:block}.ins-song span{display:block;font-size:12px;color:var(--muted)}
+.ins-song-btns{display:flex;gap:6px}
+.ins-learn{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:14px;background:#1b1924;border:1px solid #3a334f;margin-bottom:8px}
+.ins-learn span{color:#e8e2ff;font-weight:700}
+.ins-white.next,.ins-black.next{box-shadow:inset 0 -8px 0 #7aa2ff}
+.ins-black.next{box-shadow:inset 0 -8px 0 #7aa2ff}
+@media (orientation:landscape) and (max-height:560px){
+  .instruments-page .pad > .ins-chords-wrap,.instruments-page .pad > .ins-pad,.instruments-page .pad > .ins-songs,.instruments-page .pad > .ins-fretboard-wrap{flex:0 0 100%}
+  .ins-chord-grid{grid-template-columns:repeat(8,minmax(0,1fr));margin:4px 0}
+  .ins-chord{min-height:40px;font-size:15px}
+  .ins-pad{height:clamp(90px,26vh,130px);margin:4px 0}
+  .ins-songs .eyebrow{margin:4px 0}
+}
 .ins-exit{display:none}
 @media (orientation:landscape) and (max-height:560px){
   /* On a phone turned sideways the instrument takes the whole screen, so the keys and strings are reachable */
@@ -7291,6 +7318,7 @@ function insNoteOn(midi,inst,pid){
   if(INS.recording&&!INS.playing){ev={t:ctx.currentTime-INS.t0,midi,inst,dur:inst==='guitar'?0:null};INS.take.push(ev)}
   if(inst==='piano'){const v=insPianoVoice(midi);INS.held.set(pid,{midi,inst,voice:v,ev,t:ctx.currentTime})}
   else{insPluckAt(midi);INS.held.set(pid,{midi,inst,voice:null,ev,t:ctx.currentTime})}
+  if(inst==='piano')insLearnPiano(midi);
   insHighlight();
 }
 function insNoteOff(pid){
@@ -7313,20 +7341,7 @@ function insStopPlay(){
   INS.live.forEach(v=>{try{v.stop()}catch(e){}});INS.live=[];
   INS.playing=false;render();
 }
-function insPlay(){
-  if(INS.recording)insStopRec();
-  if(!INS.take.length){toast('Record something first');return}
-  const ctx=insAudio();if(!ctx)return;
-  insStopPlay();INS.playing=true;
-  const start=ctx.currentTime+0.05;let end=0;
-  INS.take.forEach(e=>{
-    const at=start+e.t;
-    if(e.inst==='piano'){const v=insPianoVoice(e.midi,at);const off=e.dur??1;v.stop(at+off);INS.live.push(v);end=Math.max(end,e.t+off)}
-    else{insPluckAt(e.midi,at);end=Math.max(end,e.t+1.5)}
-  });
-  INS.playTimers.push(setTimeout(()=>{INS.playing=false;INS.live=[];render()},(end+0.4)*1000));
-  render();
-}
+function insPlay(evs){if(INS.recording)insStopRec();insPlayEvents(evs||INS.take)}
 function insClear(){if(INS.playing)insStopPlay();INS.take=[];INS.recording=false;render();toast('Take cleared')}
 function insOctave(d){INS.base=Math.max(36,Math.min(60,INS.base+12*d));render()}
 function insTab(t){INS.tab=t==='guitar'?'guitar':'piano';render()}
@@ -7342,7 +7357,7 @@ function insStrum(dir){
     if(INS.recording)INS.take.push({t:at-INS.t0,midi,inst:'guitar',dur:0});
   });
 }
-function insChord(name){INS.chord=name;render();insStrum('down')}
+function insChord(name){INS.chord=name;insLearnChord(name);insStrum('down');render()}
 function insKeyboardDown(e){
   if(window.nav?.()!=='instruments')return;
   if(e.target&&e.target.closest?.('input,textarea,select,[contenteditable]'))return;
@@ -7355,8 +7370,23 @@ function insKeyboardUp(e){
   const k=e.key.toLowerCase();if(!INS.keys.has(k))return;
   INS.keys.delete(k);insNoteOff('k:'+k);
 }
+function insNextMidi(){
+  const L=INS.learn;if(!L)return -1;const song=INS_SONGS.find(x=>x.id===L.id);
+  if(!song||song.inst!=='piano')return -1;const n=song.notes[L.pos];return n?n[0]:-1;
+}
 function insInit(){
   if(window.__insInit)return;window.__insInit=true;
+  INS.padLast={};
+  document.addEventListener('pointerdown',e=>{
+    const pad=e.target.closest?.('[data-strum-pad]');if(!pad||!window.nav||window.nav()!=='instruments')return;
+    e.preventDefault();const b=insPadBand(e);INS.padLast['p'+e.pointerId]=b;insPadStrum(b);
+  });
+  document.addEventListener('pointermove',e=>{
+    const k='p'+e.pointerId;if(!(k in INS.padLast))return;
+    const b=insPadBand(e);if(b<0||b===INS.padLast[k])return;INS.padLast[k]=b;insPadStrum(b);
+  });
+  const padEnd=e=>{delete INS.padLast['p'+e.pointerId]};
+  addEventListener('pointerup',padEnd);addEventListener('pointercancel',padEnd);
   addEventListener('keydown',insKeyboardDown);addEventListener('keyup',insKeyboardUp);
   addEventListener('pointerup',e=>insNoteOff('p:'+e.pointerId));
   addEventListener('pointercancel',e=>insNoteOff('p:'+e.pointerId));
@@ -7372,11 +7402,11 @@ function insInit(){
 }
 function insKeysHtml(){
   const notes=[];for(let m=INS.base;m<=INS.base+24;m++)notes.push(m);
-  const whites=notes.filter(m=>![1,3,6,8,10].includes(m%12));
+  const whites=notes.filter(m=>![1,3,6,8,10].includes(m%12));const nm=insNextMidi();
   const pct=100/whites.length;
-  const keys=whites.map(m=>`<button type="button" class="ins-white" data-midi="${m}" data-inst="piano" aria-label="${INS_NOTE_NAMES[m%12]}${Math.floor(m/12)-1}"></button>`).join('');
+  const keys=whites.map(m=>`<button type="button" class="ins-white${m===nm?' next':''}" data-midi="${m}" data-inst="piano" aria-label="${INS_NOTE_NAMES[m%12]}${Math.floor(m/12)-1}"></button>`).join('');
   const blacks=notes.filter(m=>[1,3,6,8,10].includes(m%12)).map(m=>{
-    const before=whites.indexOf(m-1);return `<button type="button" class="ins-black" data-midi="${m}" data-inst="piano" style="left:calc(${(before+1)*pct}% - ${pct*0.3}%);width:${pct*0.6}%" aria-label="${INS_NOTE_NAMES[m%12]}${Math.floor(m/12)-1}"></button>`;
+    const before=whites.indexOf(m-1);return `<button type="button" class="ins-black${m===nm?' next':''}" data-midi="${m}" data-inst="piano" style="left:calc(${(before+1)*pct}% - ${pct*0.3}%);width:${pct*0.6}%" aria-label="${INS_NOTE_NAMES[m%12]}${Math.floor(m/12)-1}"></button>`;
   }).join('');
   return `<div class="ins-keys" role="group" aria-label="Piano keys">${keys}${blacks}</div>`;
 }
@@ -7392,23 +7422,124 @@ function insFretHtml(){
   }).join('');
   return `<div class="ins-board">${rows}</div>`;
 }
+/* Songs: traditional tunes (public domain) and common pop chord loops. Piano songs are [midi, beats]; guitar songs are chord names, 2 beats each. */
+const INS_SONGS=[
+ {id:'twinkle',inst:'piano',name:'Twinkle, Twinkle',level:'Easiest',bpm:100,notes:[[60,1],[60,1],[67,1],[67,1],[69,1],[69,1],[67,2],[65,1],[65,1],[64,1],[64,1],[62,1],[62,1],[60,2]]},
+ {id:'mary',inst:'piano',name:'Mary Had a Little Lamb',level:'Easiest',bpm:110,notes:[[64,1],[62,1],[60,1],[62,1],[64,1],[64,1],[64,2],[62,1],[62,1],[62,2],[64,1],[67,1],[67,2],[64,1],[62,1],[60,1],[62,1],[64,1],[64,1],[64,1],[64,1],[62,1],[62,1],[64,1],[62,1],[60,2]]},
+ {id:'birthday',inst:'piano',name:'Happy Birthday',level:'Easy',bpm:100,notes:[[67,0.75],[67,0.25],[69,1],[67,1],[72,1],[71,2],[67,0.75],[67,0.25],[69,1],[67,1],[74,1],[72,2]]},
+ {id:'joy',inst:'piano',name:'Ode to Joy',level:'Easy',bpm:110,notes:[[64,1],[64,1],[65,1],[67,1],[67,1],[65,1],[64,1],[62,1],[60,1],[60,1],[62,1],[64,1],[64,1.5],[62,0.5],[62,2]]},
+ {id:'bells',inst:'piano',name:'Jingle Bells',level:'Easy',bpm:120,notes:[[64,1],[64,1],[64,2],[64,1],[64,1],[64,2],[64,1],[67,1],[60,1.5],[62,0.5],[64,4]]},
+ {id:'pop4',inst:'guitar',name:'Four-chord pop',level:'Easiest',bpm:96,chords:['C','G','Am','F','C','G','F','G']},
+ {id:'campfire',inst:'guitar',name:'Campfire',level:'Easy',bpm:100,chords:['G','D','Em','C','G','D','C','D']},
+ {id:'sad',inst:'guitar',name:'Sad and sweet',level:'Easy',bpm:88,chords:['Am','F','C','G','Am','F','G','E']}
+];
+const INS_SONG_BEAT=b=>60/b; // seconds per beat from bpm
+function insSongEvents(song){
+  const evs=[];let t=0;
+  if(song.inst==='piano'){
+    const beat=INS_SONG_BEAT(song.bpm);
+    song.notes.forEach(([m,b])=>{evs.push({t,midi:m,inst:'piano',dur:b*beat*0.92});t+=b*beat});
+  }else{
+    const beat=INS_SONG_BEAT(song.bpm);
+    song.chords.forEach(c=>{const frets=INS_CHORDS[c];INS_GUITAR_STRINGS.forEach((base,i)=>{const f=frets[i];if(f>=0)evs.push({t:t+i*0.03,midi:base+f,inst:'guitar',dur:0})});t+=2*beat});
+  }
+  return evs;
+}
+function insSongStart(id,mode){
+  const song=INS_SONGS.find(s=>s.id===id);if(!song)return;
+  if(INS.playing)insStopPlay();
+  if(INS.recording)insStopRec();
+  if(mode==='learn'){
+    INS.learn={id,pos:0};
+    if(song.inst==='piano')INS.tab='piano';else INS.tab='guitar';
+    INS.chord=null;
+    toast('Play the highlighted '+(song.inst==='piano'?'key':'chord'));
+    render();return;
+  }
+  INS.learn=null;
+  if(song.inst!==INS.tab){INS.tab=song.inst}
+  insPlay(insSongEvents(song));
+}
+function insSongStop(){INS.learn=null;render()}
+function insLearnPiano(midi){
+  const L=INS.learn;if(!L)return;
+  const song=INS_SONGS.find(s=>s.id===L.id);if(!song||song.inst!=='piano')return;
+  const target=song.notes[L.pos];if(!target)return;
+  if(midi!==target[0])return;
+  L.pos++;
+  if(L.pos>=song.notes.length){INS.learn=null;toast(`Well played. You finished ${song.name}`)}
+  render();
+}
+function insLearnChord(name){
+  const L=INS.learn;if(!L)return;
+  const song=INS_SONGS.find(s=>s.id===L.id);if(!song||song.inst!=='guitar')return;
+  if(song.chords[L.pos]!==name)return;
+  L.pos++;
+  if(L.pos>=song.chords.length){INS.learn=null;toast(`Well played. You finished ${song.name}`)}
+  render();
+}
+function insNextHint(){
+  const L=INS.learn;if(!L)return '';
+  const song=INS_SONGS.find(s=>s.id===L.id);if(!song)return '';
+  if(song.inst==='piano'){const n=song.notes[L.pos];return n?`Next: ${INS_NOTE_NAMES[n[0]%12]}${Math.floor(n[0]/12)-1}`:''}
+  return song.chords[L.pos]?`Next: ${song.chords[L.pos]}`:'';
+}
+function insPlayEvents(evs){
+  const list=evs;if(!list||!list.length){toast('Record something first');return}
+  const ctx=insAudio();if(!ctx)return;
+  insStopPlay();INS.playing=true;
+  const start=ctx.currentTime+0.05;let end=0;
+  list.forEach(e=>{
+    const at=start+e.t;
+    if(e.inst==='piano'){const v=insPianoVoice(e.midi,at);const off=e.dur??1;v.stop(at+off);INS.live.push(v);end=Math.max(end,e.t+off)}
+    else{insPluckAt(e.midi,at);end=Math.max(end,e.t+1.5)}
+  });
+  INS.playTimers.push(setTimeout(()=>{INS.playing=false;INS.live=[];render()},(end+0.4)*1000));
+  render();
+}
+
+/* Thumb-friendly guitar: big chord buttons and a strum pad. Slide one thumb down the pad to strum the strings it crosses. */
+function insPadStrum(band){
+  // band 0 is the top of the pad (high E). Play that string with the chord's fret, if a chord is set.
+  const i=5-band;const frets=INS.chord?INS_CHORDS[INS.chord]:null;
+  const f=frets?frets[i]:0;if(f<0)return;
+  const ctx=insAudio();if(!ctx)return;
+  const midi=INS_GUITAR_STRINGS[i]+f;const at=ctx.currentTime;
+  insPluckAt(midi,at);
+  if(INS.recording&&!INS.playing)INS.take.push({t:at-INS.t0,midi,inst:'guitar',dur:0});
+}
+function insPadBand(e){const pad=document.querySelector('[data-strum-pad]');if(!pad)return -1;const r=pad.getBoundingClientRect();const y=(e.clientY-r.top)/r.height;return Math.max(0,Math.min(5,Math.floor(y*6)))}
+function insChordButtons(){
+  const names=Object.keys(INS_CHORDS);
+  return `<div class="ins-chord-grid" role="group" aria-label="Chords">${names.map(c=>{
+    const on=INS.chord===c;const next=INS.learn&&INS_SONGS.find(s=>s.id===INS.learn.id)?.chords?.[INS.learn.pos]===c;
+    return `<button type="button" class="ins-chord${on?' on':''}${next?' next':''}" onclick="insChord('${c}')" aria-pressed="${on}">${c}</button>`}).join('')}</div>`;
+}
+function insSongsHtml(){
+  const mine=INS.tab;const list=INS_SONGS.filter(s=>s.inst===mine);
+  const active=INS.learn?INS_SONGS.find(s=>s.id===INS.learn.id):null;
+  return `<div class="ins-songs"><div class="eyebrow" style="margin:12px 0 6px">Songs to play</div>${active&&active.inst===mine?`<div class="ins-learn"><b>${esc(active.name)}</b><span>${esc(insNextHint())}</span><button class="btn mini" type="button" onclick="insSongStop()">Stop</button></div>`:''}<div class="ins-song-list">${list.map(s=>`<div class="ins-song"><div><b>${esc(s.name)}</b><span>${esc(s.level)}</span></div><div class="ins-song-btns"><button class="btn mini" type="button" onclick="insSongStart('${s.id}','listen')">Listen</button><button class="btn mini primary" type="button" onclick="insSongStart('${s.id}','learn')">Learn</button></div></div>`).join('')}</div></div>`;
+}
 function viewInstruments(){
-  const ctx=insCtx;const count=INS.take.length;
+  const count=INS.take.length;
   const len=count?Math.max(...INS.take.map(e=>e.t+(e.dur||0))):0;
   const status=INS.recording?'Recording. Press Stop when you are done.':count?`Take: ${count} note${count===1?'':'s'}, ${len.toFixed(1)} s`:'Nothing recorded yet';
   const low=INS.base<=36, high=INS.base>=60;
-  const body=INS.tab==='guitar'
-    ?`<div class="ins-row"><button class="btn primary" type="button" onclick="insStrum('down')">Strum down</button><button class="btn" type="button" onclick="insStrum('up')">Strum up</button></div><div class="ins-chords" role="group" aria-label="Chords">${Object.keys(INS_CHORDS).map(c=>`<button type="button" class="btn mini${INS.chord===c?' primary':''}" onclick="insChord('${c}')">${c}</button>`).join('')}<button type="button" class="btn mini" onclick="INS.chord=null;render()">No chord</button></div><p class="quiet">Tap a chord to strum it, or tap any fret to pluck one string.</p>${insFretHtml()}`
-    :`<div class="ins-row"><button class="btn mini" type="button" onclick="insOctave(-1)" ${low?'disabled':''}>Octave down</button><span class="quiet">Starts at ${INS_NOTE_NAMES[INS.base%12]}${Math.floor(INS.base/12)-1}</span><button class="btn mini" type="button" onclick="insOctave(1)" ${high?'disabled':''}>Octave up</button></div>${insKeysHtml()}<p class="quiet">Works with the keyboard too: A S D F G H J K are white keys, W E T Y U are black keys.</p>`;
-  return `<div class="page instruments-page"><div class="eyebrow">Music</div><div class="h1">Piano and guitar</div><div class="lead">Play, record a take and listen back. Works in the browser, with no recordings kept.</div>
+  const guitarBody=`<div class="ins-chords-wrap">${insChordButtons()}<div class="ins-row ins-thumb-row"><button class="btn ghost ins-small" type="button" onclick="INS.chord=null;render()">No chord</button><span class="quiet">${INS.chord?'Chord: '+esc(INS.chord):'Pick a chord, or strum open strings'}</span></div></div>
+  <div class="ins-pad" data-strum-pad role="application" aria-label="Strum pad: slide your thumb up or down across the strings"><div class="ins-pad-lines">${[0,1,2,3,4,5].map(i=>`<span></span>`).join('')}</div><div class="ins-pad-hint">Slide your thumb across the strings</div></div>
+  <details class="ins-fretboard-wrap"><summary>Show the fretboard</summary>${insFretHtml()}</details>`;
+  const pianoBody=`<div class="ins-row"><button class="btn mini" type="button" onclick="insOctave(-1)" ${low?'disabled':''}>Octave down</button><span class="quiet">Starts at ${INS_NOTE_NAMES[INS.base%12]}${Math.floor(INS.base/12)-1}</span><button class="btn mini" type="button" onclick="insOctave(1)" ${high?'disabled':''}>Octave up</button></div>${insKeysHtml()}<p class="quiet">Works with the keyboard too: A S D F G H J K are white keys, W E T Y U are black keys.</p>`;
+  return `<div class="page instruments-page"><div class="eyebrow">Music</div><div class="h1">Piano and guitar</div><div class="lead">Play, learn a song, record a take and listen back. Works in the browser, with no recordings kept.</div>
   <section class="section panel"><div class="panel-header"><h2>${INS.tab==='guitar'?'Guitar':'Piano'}</h2><small>${status}</small><button class="btn mini ins-exit" type="button" onclick="setNav('today')">Exit</button></div>
   <div class="pad"><nav class="tabs" aria-label="Instrument"><button type="button" class="tab${INS.tab==='piano'?' active':''}" aria-pressed="${INS.tab==='piano'}" onclick="insTab('piano')">Piano</button><button type="button" class="tab${INS.tab==='guitar'?' active':''}" aria-pressed="${INS.tab==='guitar'}" onclick="insTab('guitar')">Guitar</button></nav>
-  <div class="ins-row ins-transport"><button class="btn ${INS.recording?'danger':''}" type="button" onclick="insRecord()" aria-pressed="${INS.recording}">${INS.recording?'Stop recording':'● Record'}</button><button class="btn" type="button" onclick="insPlay()" ${count&&!INS.recording?'':'disabled'}>Play take</button><button class="btn" type="button" onclick="insStopPlay()" ${INS.playing?'':'disabled'}>Stop playback</button><button class="btn ghost" type="button" onclick="insClear()" ${count?'':'disabled'}>Clear take</button></div>
+  <div class="ins-row ins-transport"><button class="btn ${INS.recording?'danger':''}" type="button" onclick="insRecord()" aria-pressed="${INS.recording}">${INS.recording?'Stop recording':'● Record'}</button><button class="btn" type="button" onclick="insPlay()" ${count&&!INS.recording?'':'disabled'}>Play take</button><button class="btn" type="button" onclick="insStopPlay()" ${INS.playing?'':'disabled'}>Stop</button><button class="btn ghost" type="button" onclick="insClear()" ${count?'':'disabled'}>Clear</button></div>
   <label class="ins-vol"><span class="quiet">Volume</span><input type="range" min="0" max="1" step="0.05" value="${INS.volume}" oninput="insSetVolume(this.value)" aria-label="Volume"></label>
-  ${body}</div></section>
+  ${INS.tab==='guitar'?guitarBody:pianoBody}
+  ${insSongsHtml()}</div></section>
   <section class="section panel instruments-foot"><div class="quiet" style="padding:14px 16px">Your take is kept only while this page is open. Reload the page and it is cleared.</div></section></div>`;
 }
-Object.assign(window,{viewInstruments,insAudio,insPluckBuffer,insTab,insRecord,insPlay,insStopPlay,insClear,insOctave,insStrum,insChord,insSetVolume,INS});
+
+Object.assign(window,{insSongStart,insSongStop,viewInstruments,insAudio,insPluckBuffer,insTab,insRecord,insPlay,insStopPlay,insClear,insOctave,insStrum,insChord,insSetVolume,INS});
 insInit();
 
 function viewLoans(){
