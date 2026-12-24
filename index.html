@@ -425,12 +425,12 @@ html[data-theme="light"] select[style*="background:#0f1216"]{background-image:ur
 .ins-keys{touch-action:none}
 
 .ins-chord-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 8px}
-.ins-chord{min-height:56px;font-size:20px;font-weight:700;border-radius:14px;border:1px solid var(--line);background:#1d2128;color:#f0eee8;cursor:pointer;touch-action:manipulation}
+.ins-chord{min-height:46px;font-size:20px;font-weight:700;border-radius:14px;border:1px solid var(--line);background:#1d2128;color:#f0eee8;cursor:pointer;touch-action:manipulation}
 .ins-chord.on{background:#eee9dc;color:#17181a;border-color:#eee9dc}
 .ins-chord.next{outline:2px solid #7aa2ff;outline-offset:2px}
 .ins-thumb-row{margin:4px 0 0}.ins-small{min-height:40px}
 .ins-transport{flex-wrap:nowrap}.ins-transport .btn{flex:1 1 0;min-width:0;min-height:40px;padding:0 6px;font-size:14px;white-space:nowrap}
-.ins-pad{position:relative;height:clamp(150px,34vh,220px);border-radius:18px;background:linear-gradient(#2e2318,#171109);border:1px solid #4a3d2b;touch-action:none;user-select:none;-webkit-user-select:none;margin:10px 0;overflow:hidden;cursor:pointer}
+.ins-pad{position:relative;height:clamp(120px,22vh,170px);border-radius:18px;background:linear-gradient(#2e2318,#171109);border:1px solid #4a3d2b;touch-action:none;user-select:none;-webkit-user-select:none;margin:10px 0;overflow:hidden;cursor:pointer}
 .ins-pad-lines{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-evenly;padding:0 16px;pointer-events:none}
 .ins-pad-lines span{display:block;height:2px;background:#d7cfbb;opacity:.75;border-radius:2px}
 .ins-pad-hint{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:12px;color:#c9c2af;pointer-events:none}
@@ -441,6 +441,7 @@ html[data-theme="light"] select[style*="background:#0f1216"]{background-image:ur
 .ins-song-btns{display:flex;gap:6px}
 .ins-learn{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:14px;background:#1b1924;border:1px solid #3a334f;margin-bottom:8px}
 .ins-learn span{color:#e8e2ff;font-weight:700}
+.ins-import{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}.ins-import .quiet{font-size:12px}
 .ins-white.next,.ins-black.next{box-shadow:inset 0 -8px 0 #7aa2ff}
 .ins-black.next{box-shadow:inset 0 -8px 0 #7aa2ff}
 @media (orientation:landscape) and (max-height:560px){
@@ -7217,7 +7218,7 @@ Object.assign(window,{setLoanView,loanExRead,loanExReset,loanStRead});
 let insCtx=null,insMaster=null,insPluck=new Map();
 const INS={tab:'piano',base:48,volume:0.8,recording:false,t0:0,take:[],held:new Map(),playing:false,playTimers:[],live:[],keys:new Set(),chord:null};
 const INS_GUITAR_STRINGS=[40,45,50,55,59,64]; // E2 A2 D3 G3 B3 E4, low to high
-const INS_CHORDS={C:[-1,3,2,0,1,0],G:[3,2,0,0,0,3],D:[-1,-1,0,2,3,2],A:[-1,0,2,2,2,0],E:[0,2,2,1,0,0],Am:[-1,0,2,2,1,0],Em:[0,2,2,0,0,0],F:[1,3,3,2,1,1]};
+const INS_CHORDS={C:[-1,3,2,0,1,0],G:[3,2,0,0,0,3],D:[-1,-1,0,2,3,2],A:[-1,0,2,2,2,0],E:[0,2,2,1,0,0],Am:[-1,0,2,2,1,0],Dm:[-1,-1,0,2,3,1],Bm:[-1,2,4,4,3,2],Em:[0,2,2,0,0,0],F:[1,3,3,2,1,1]};
 const INS_KEYS={a:0,w:1,s:2,e:3,d:4,f:5,t:6,g:7,y:8,h:9,u:10,j:11,k:12,o:13,l:14,p:15,';':16};
 const INS_NOTE_NAMES=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const insFreq=m=>440*Math.pow(2,(m-69)/12);
@@ -7370,9 +7371,74 @@ function insKeyboardUp(e){
   const k=e.key.toLowerCase();if(!INS.keys.has(k))return;
   INS.keys.delete(k);insNoteOff('k:'+k);
 }
+/* Import a standard MIDI file (.mid). Read on this device only; nothing is uploaded. The melody (highest note at each
+   onset) is kept, and notes are moved into the two-octave range of the keys so every note can be played. */
+function insParseMidi(buf){
+  const u8=new Uint8Array(buf);let p=0;
+  const str=n=>{let s='';for(let i=0;i<n;i++)s+=String.fromCharCode(u8[p++]);return s};
+  const u32=()=>{const v=((u8[p]<<24)|(u8[p+1]<<16)|(u8[p+2]<<8)|u8[p+3])>>>0;p+=4;return v};
+  const u16=()=>{const v=(u8[p]<<8)|u8[p+1];p+=2;return v};
+  const vlq=()=>{let v=0,b;do{b=u8[p++];v=(v*128)+(b&0x7f)}while(b&0x80&&p<u8.length);return v};
+  if(str(4)!=='MThd')throw new Error('not a MIDI file');
+  const hlen=u32();const hend=p+hlen;u16();const ntrk=u16();const div=u16();p=hend;
+  if(div&0x8000)throw new Error('timing style not supported');
+  let tempo=500000;const notes=[];const open=new Map();
+  for(let t=0;t<ntrk&&p<u8.length;){
+    const id=str(4);const len=u32();
+    if(id!=='MTrk'){p+=len;continue}
+    t++;const end=Math.min(u8.length,p+len);let tick=0,status=0;
+    while(p<end){
+      tick+=vlq();
+      if(u8[p]&0x80){status=u8[p++]}
+      if(status===0xFF){
+        const type=u8[p++];const l=vlq();
+        if(type===0x51&&l===3)tempo=(u8[p]<<16)|(u8[p+1]<<8)|u8[p+2];
+        if(type===0x2F)break;
+        p+=l;
+      }else if(status===0xF0||status===0xF7){p+=vlq()}
+      else{
+        const type=status&0xF0,ch=status&0x0F;
+        const d1=u8[p++];const two=!(type===0xC0||type===0xD0);const d2=two?u8[p++]:0;
+        if(type===0x90&&d2>0&&ch!==9){
+          const n={on:tick,off:null,m:d1};notes.push(n);
+          const k=ch*128+d1;if(!open.has(k))open.set(k,[]);open.get(k).push(n);
+        }else if(type===0x80||(type===0x90&&d2===0)){
+          const q=open.get(ch*128+d1);if(q&&q.length)q.shift().off=tick;
+        }
+      }
+    }
+    p=end;
+  }
+  if(!notes.length)throw new Error('no notes found');
+  // melody: the highest note that starts at each moment
+  const byOn=new Map();notes.forEach(n=>{const cur=byOn.get(n.on);if(!cur||n.m>cur.m||(n.m===cur.m&&(n.off-n.on)>(cur.off-cur.on)))byOn.set(n.on,n)});
+  const onsets=[...byOn.keys()].sort((a,b)=>a-b).slice(0,400);
+  const fold=m=>{while(m<48)m+=12;while(m>72)m-=12;return m};
+  const steps=onsets.map((on,i)=>{
+    const n=byOn.get(on);const nextOn=onsets[i+1];
+    const span=(nextOn!==undefined?nextOn:(n.off??on+div))-on;
+    const b=Math.max(0.25,Math.round((span/div)*4)/4);
+    return{m:[fold(n.m)],b};
+  });
+  return{bpm:Math.max(40,Math.min(200,Math.round(60000000/tempo))),steps};
+}
+async function insImportMidi(input){
+  const file=input.files&&input.files[0];input.value='';
+  if(!file)return;
+  if(file.size>2*1024*1024){toast('That file is too large. Use a MIDI file under 2 MB');return}
+  try{
+    const parsed=insParseMidi(await file.arrayBuffer());
+    const id='imp'+Date.now();
+    INS_SONGS.push({id,inst:'piano',name:file.name.replace(/\.(mid|midi)$/i,''),level:'Your file',bpm:parsed.bpm,notes:parsed.steps,mine:true});
+    INS.tab='piano';
+    toast('Added to your songs. Press Learn to start');
+    render();
+  }catch(e){toast('This file could not be read as MIDI')}
+}
+
 function insNextMidi(){
-  const L=INS.learn;if(!L)return -1;const song=INS_SONGS.find(x=>x.id===L.id);
-  if(!song||song.inst!=='piano')return -1;const n=song.notes[L.pos];return n?n[0]:-1;
+  const L=INS.learn;if(!L)return [];const song=INS_SONGS.find(x=>x.id===L.id);
+  if(!song||song.inst!=='piano')return [];const st=insSteps(song)[L.pos];return st?st.m:[];
 }
 function insInit(){
   if(window.__insInit)return;window.__insInit=true;
@@ -7404,9 +7470,9 @@ function insKeysHtml(){
   const notes=[];for(let m=INS.base;m<=INS.base+24;m++)notes.push(m);
   const whites=notes.filter(m=>![1,3,6,8,10].includes(m%12));const nm=insNextMidi();
   const pct=100/whites.length;
-  const keys=whites.map(m=>`<button type="button" class="ins-white${m===nm?' next':''}" data-midi="${m}" data-inst="piano" aria-label="${INS_NOTE_NAMES[m%12]}${Math.floor(m/12)-1}"></button>`).join('');
+  const keys=whites.map(m=>`<button type="button" class="ins-white${nm.includes(m)?' next':''}" data-midi="${m}" data-inst="piano" aria-label="${INS_NOTE_NAMES[m%12]}${Math.floor(m/12)-1}"></button>`).join('');
   const blacks=notes.filter(m=>[1,3,6,8,10].includes(m%12)).map(m=>{
-    const before=whites.indexOf(m-1);return `<button type="button" class="ins-black${m===nm?' next':''}" data-midi="${m}" data-inst="piano" style="left:calc(${(before+1)*pct}% - ${pct*0.3}%);width:${pct*0.6}%" aria-label="${INS_NOTE_NAMES[m%12]}${Math.floor(m/12)-1}"></button>`;
+    const before=whites.indexOf(m-1);return `<button type="button" class="ins-black${nm.includes(m)?' next':''}" data-midi="${m}" data-inst="piano" style="left:calc(${(before+1)*pct}% - ${pct*0.3}%);width:${pct*0.6}%" aria-label="${INS_NOTE_NAMES[m%12]}${Math.floor(m/12)-1}"></button>`;
   }).join('');
   return `<div class="ins-keys" role="group" aria-label="Piano keys">${keys}${blacks}</div>`;
 }
@@ -7422,23 +7488,34 @@ function insFretHtml(){
   }).join('');
   return `<div class="ins-board">${rows}</div>`;
 }
-/* Songs: traditional tunes (public domain) and common pop chord loops. Piano songs are [midi, beats]; guitar songs are chord names, 2 beats each. */
+/* Songs. Piano steps: [midi, beats] or {m:[midi,...], b:beats} (several notes = a chord).
+   Guitar steps: chord names, 2 beats each. Traditional tunes are public domain. The two "inspired" pieces are original. */
 const INS_SONGS=[
  {id:'twinkle',inst:'piano',name:'Twinkle, Twinkle',level:'Easiest',bpm:100,notes:[[60,1],[60,1],[67,1],[67,1],[69,1],[69,1],[67,2],[65,1],[65,1],[64,1],[64,1],[62,1],[62,1],[60,2]]},
+ {id:'rowboat',inst:'piano',name:'Row, Row, Row Your Boat',level:'Easiest',bpm:104,notes:[[60,1],[60,1],[60,1],[62,1],[64,2],[64,1],[62,1],[64,1],[65,1],[67,2]]},
+ {id:'hotcross',inst:'piano',name:'Hot Cross Buns',level:'Easiest',bpm:100,notes:[[64,1],[62,1],[60,2],[64,1],[62,1],[60,2],[60,.5],[60,.5],[60,.5],[60,.5],[62,1],[62,1],[62,1],[62,1],[64,1],[62,1],[60,2]]},
  {id:'mary',inst:'piano',name:'Mary Had a Little Lamb',level:'Easiest',bpm:110,notes:[[64,1],[62,1],[60,1],[62,1],[64,1],[64,1],[64,2],[62,1],[62,1],[62,2],[64,1],[67,1],[67,2],[64,1],[62,1],[60,1],[62,1],[64,1],[64,1],[64,1],[64,1],[62,1],[62,1],[64,1],[62,1],[60,2]]},
+ {id:'frere',inst:'piano',name:'Frère Jacques',level:'Easy',bpm:104,notes:[[60,1],[62,1],[64,1],[60,1],[60,1],[62,1],[64,1],[60,1],[64,1],[65,1],[67,2],[64,1],[65,1],[67,2],[67,.5],[69,.5],[67,.5],[65,.5],[64,1],[60,1],[67,.5],[69,.5],[67,.5],[65,.5],[64,1],[60,1],[60,1],[67,1],[60,2],[60,1],[67,1],[60,2]]},
  {id:'birthday',inst:'piano',name:'Happy Birthday',level:'Easy',bpm:100,notes:[[67,0.75],[67,0.25],[69,1],[67,1],[72,1],[71,2],[67,0.75],[67,0.25],[69,1],[67,1],[74,1],[72,2]]},
  {id:'joy',inst:'piano',name:'Ode to Joy',level:'Easy',bpm:110,notes:[[64,1],[64,1],[65,1],[67,1],[67,1],[65,1],[64,1],[62,1],[60,1],[60,1],[62,1],[64,1],[64,1.5],[62,0.5],[62,2]]},
  {id:'bells',inst:'piano',name:'Jingle Bells',level:'Easy',bpm:120,notes:[[64,1],[64,1],[64,2],[64,1],[64,1],[64,2],[64,1],[67,1],[60,1.5],[62,0.5],[64,4]]},
+ {id:'deepspace',inst:'piano',name:'Deep Space (original)',level:'Medium',bpm:72,mood:'Inspired by the slow, wide feel of Interstellar. Original melody.',notes:[[57,2],[60,1],[64,1],[62,2],[60,1],[59,1],[57,2],[52,2],[57,1],[60,1],[64,2],[62,2],[60,2],[59,2],[57,4]]},
+ {id:'dreamwaltz',inst:'piano',name:'Dream Waltz (original)',level:'Medium',bpm:84,mood:'Inspired by the dreamy, floating feel of Inception. Original melody.',notes:[[64,1.5],[67,0.5],[69,1],[67,1],[64,1.5],[62,0.5],[60,1],[62,1],[64,3]]},
  {id:'pop4',inst:'guitar',name:'Four-chord pop',level:'Easiest',bpm:96,chords:['C','G','Am','F','C','G','F','G']},
+ {id:'hopeful',inst:'guitar',name:'Hopeful loop',level:'Easiest',bpm:92,chords:['Em','C','G','D','Em','C','G','D']},
+ {id:'blues',inst:'guitar',name:'Twelve-bar blues in A',level:'Easy',bpm:110,chords:['A','A','A','A','D','D','A','A','E','D','A','E']},
  {id:'campfire',inst:'guitar',name:'Campfire',level:'Easy',bpm:100,chords:['G','D','Em','C','G','D','C','D']},
  {id:'sad',inst:'guitar',name:'Sad and sweet',level:'Easy',bpm:88,chords:['Am','F','C','G','Am','F','G','E']}
 ];
 const INS_SONG_BEAT=b=>60/b; // seconds per beat from bpm
+function insSteps(song){
+  return song.notes.map(n=>Array.isArray(n)?{m:[n[0]],b:n[1]}:n);
+}
 function insSongEvents(song){
   const evs=[];let t=0;
   if(song.inst==='piano'){
     const beat=INS_SONG_BEAT(song.bpm);
-    song.notes.forEach(([m,b])=>{evs.push({t,midi:m,inst:'piano',dur:b*beat*0.92});t+=b*beat});
+    insSteps(song).forEach(st=>{st.m.forEach(m=>evs.push({t,midi:m,inst:'piano',dur:st.b*beat*0.92}));t+=st.b*beat});
   }else{
     const beat=INS_SONG_BEAT(song.bpm);
     song.chords.forEach(c=>{const frets=INS_CHORDS[c];INS_GUITAR_STRINGS.forEach((base,i)=>{const f=frets[i];if(f>=0)evs.push({t:t+i*0.03,midi:base+f,inst:'guitar',dur:0})});t+=2*beat});
@@ -7450,10 +7527,14 @@ function insSongStart(id,mode){
   if(INS.playing)insStopPlay();
   if(INS.recording)insStopRec();
   if(mode==='learn'){
-    INS.learn={id,pos:0};
-    if(song.inst==='piano')INS.tab='piano';else INS.tab='guitar';
+    INS.learn={id,pos:0,got:[]};
+    INS.tab=song.inst;
+    if(song.inst==='piano'){ // pick the keyboard octave that covers the whole tune
+      const all=insSteps(song).flatMap(st=>st.m);const lo=Math.min(...all),hi=Math.max(...all);
+      const fit=[36,48,60].find(b=>lo>=b&&hi<=b+24);if(fit!==undefined)INS.base=fit;
+    }
     INS.chord=null;
-    toast('Play the highlighted '+(song.inst==='piano'?'key':'chord'));
+    toast('Play the highlighted '+(song.inst==='piano'?'keys':'chord'));
     render();return;
   }
   INS.learn=null;
@@ -7464,10 +7545,11 @@ function insSongStop(){INS.learn=null;render()}
 function insLearnPiano(midi){
   const L=INS.learn;if(!L)return;
   const song=INS_SONGS.find(s=>s.id===L.id);if(!song||song.inst!=='piano')return;
-  const target=song.notes[L.pos];if(!target)return;
-  if(midi!==target[0])return;
-  L.pos++;
-  if(L.pos>=song.notes.length){INS.learn=null;toast(`Well played. You finished ${song.name}`)}
+  const step=insSteps(song)[L.pos];if(!step||!step.m.includes(midi))return;
+  L.got=L.got||[];if(!L.got.includes(midi))L.got.push(midi);
+  if(!step.m.every(x=>L.got.includes(x)))return render();   // a chord: wait for every note in it
+  L.got=[];L.pos++;
+  if(L.pos>=insSteps(song).length){INS.learn=null;toast(`Well played. You finished ${song.name}`)}
   render();
 }
 function insLearnChord(name){
@@ -7481,7 +7563,7 @@ function insLearnChord(name){
 function insNextHint(){
   const L=INS.learn;if(!L)return '';
   const song=INS_SONGS.find(s=>s.id===L.id);if(!song)return '';
-  if(song.inst==='piano'){const n=song.notes[L.pos];return n?`Next: ${INS_NOTE_NAMES[n[0]%12]}${Math.floor(n[0]/12)-1}`:''}
+  if(song.inst==='piano'){const st=insSteps(song)[L.pos];return st?'Next: '+st.m.map(m=>INS_NOTE_NAMES[m%12]+(Math.floor(m/12)-1)).join(' + '):''}
   return song.chords[L.pos]?`Next: ${song.chords[L.pos]}`:'';
 }
 function insPlayEvents(evs){
@@ -7518,8 +7600,11 @@ function insChordButtons(){
 function insSongsHtml(){
   const mine=INS.tab;const list=INS_SONGS.filter(s=>s.inst===mine);
   const active=INS.learn?INS_SONGS.find(s=>s.id===INS.learn.id):null;
-  return `<div class="ins-songs"><div class="eyebrow" style="margin:12px 0 6px">Songs to play</div>${active&&active.inst===mine?`<div class="ins-learn"><b>${esc(active.name)}</b><span>${esc(insNextHint())}</span><button class="btn mini" type="button" onclick="insSongStop()">Stop</button></div>`:''}<div class="ins-song-list">${list.map(s=>`<div class="ins-song"><div><b>${esc(s.name)}</b><span>${esc(s.level)}</span></div><div class="ins-song-btns"><button class="btn mini" type="button" onclick="insSongStart('${s.id}','listen')">Listen</button><button class="btn mini primary" type="button" onclick="insSongStart('${s.id}','learn')">Learn</button></div></div>`).join('')}</div></div>`;
+  const rowFor=s=>`<div class="ins-song"><div><b>${esc(s.name)}</b><span>${esc(s.level)}${s.mood?' · '+esc(s.mood):''}</span></div><div class="ins-song-btns"><button class="btn mini" type="button" onclick="insSongStart('${s.id}','listen')">Listen</button><button class="btn mini primary" type="button" onclick="insSongStart('${s.id}','learn')">Learn</button></div></div>`;
+  const imp=mine==='piano'?`<div class="ins-import"><label class="btn mini">Upload a MIDI file (.mid)<input type="file" accept=".mid,.midi,audio/midi" hidden onchange="insImportMidi(this)"></label><span class="quiet">Use a file you made or one that is free to use. It stays on this device and is not uploaded.</span></div>`:'';
+  return `<div class="ins-songs"><div class="eyebrow" style="margin:12px 0 6px">Songs to play</div>${active&&active.inst===mine?`<div class="ins-learn"><b>${esc(active.name)}</b><span>${esc(insNextHint())}</span><button class="btn mini" type="button" onclick="insSongStop()">Stop</button></div>`:''}<div class="ins-song-list">${list.map(rowFor).join('')}</div>${imp}</div>`;
 }
+
 function viewInstruments(){
   const count=INS.take.length;
   const len=count?Math.max(...INS.take.map(e=>e.t+(e.dur||0))):0;
@@ -7539,7 +7624,7 @@ function viewInstruments(){
   <section class="section panel instruments-foot"><div class="quiet" style="padding:14px 16px">Your take is kept only while this page is open. Reload the page and it is cleared.</div></section></div>`;
 }
 
-Object.assign(window,{insSongStart,insSongStop,viewInstruments,insAudio,insPluckBuffer,insTab,insRecord,insPlay,insStopPlay,insClear,insOctave,insStrum,insChord,insSetVolume,INS});
+Object.assign(window,{INS_SONGS,insSteps,insImportMidi,insSongStart,insSongStop,viewInstruments,insAudio,insPluckBuffer,insTab,insRecord,insPlay,insStopPlay,insClear,insOctave,insStrum,insChord,insSetVolume,INS});
 insInit();
 
 function viewLoans(){
