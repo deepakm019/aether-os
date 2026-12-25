@@ -464,6 +464,11 @@ html[data-theme="light"] select[style*="background:#0f1216"]{background-image:ur
 .ins-lbl{position:absolute;left:0;right:0;bottom:8px;font-size:11px;color:#555;text-align:center;pointer-events:none}
 .ins-black .ins-lbl{color:#bbb;bottom:6px}
 .ins-miss{display:block;color:#c9c2af;font-size:12px;font-weight:400}
+.voice-mic{position:fixed;right:14px;bottom:calc(160px + env(safe-area-inset-bottom,0px));z-index:120;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#1d2129;color:#f0eee8;border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.3);cursor:pointer}
+.voice-mic[hidden]{display:none}
+.voice-mic.on{background:#e0664f;color:#fff;border-color:#e0664f;animation:voicePulse 1.2s infinite}
+@keyframes voicePulse{0%,100%{box-shadow:0 0 0 0 rgba(224,102,79,.5)}50%{box-shadow:0 0 0 10px rgba(224,102,79,0)}}
+@media (min-width:621px){.voice-mic{bottom:96px;right:24px}}
 .ins-exit{display:none}
 @media (orientation:landscape) and (max-height:560px){
   /* On a phone turned sideways the instrument takes the whole screen, so the keys and strings are reachable */
@@ -11047,6 +11052,48 @@ function viewStudy(){
   return '<div class="page"><div class="lead">Opening Study &amp; research…</div></div>';
 }
 function workspaceTiles(){return [['dog','Dog training','Care, training, health'],['music','Music','MP3s played in place, stats']]}function viewDog(){if(!window.DogCompanion)return '<div class="page"><div class="lead">The dog training module did not load.</div></div>';try{return window.DogCompanion.view()}catch(e){console.error('dog view failed',e);return '<div class="page"><div class="eyebrow">Dog training</div><div class="h1">This page could not be shown.</div><div class="lead">Switch to Existing setup in Settings, or reload the page. Details are in the browser console.</div></div>'}}function initDogCompanion(){if(window.DogCompanion)window.DogCompanion.init({getState:()=>state,commit:()=>{persist();render()},refresh:()=>render(),toast:toast,isActive:()=>true,openModal:openModal,closeModal:closeModal})}/* Deep links from iOS Shortcuts: #/capture?text=... adds an Inbox task. The link is read once, the hash is cleared, and the capture waits until the app is unlocked and ready. */function parseDeepLink(){const h=location.hash||'';if(!h.startsWith('#/capture'))return;const q=h.indexOf('?');const params=new URLSearchParams(q>=0?h.slice(q+1):'');const text=String(params.get('text')||'').replace(/[\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().slice(0,500);if(text)window.__pendingCapture=text;try{history.replaceState(null,'',location.pathname+location.search+'#/today')}catch(e){location.hash='#/today'}}function flushDeepLink(){const t=window.__pendingCapture;if(!t)return;if(!betaAck()||!state||state.vault?.locked||window.__asosReadOnly)return;window.__pendingCapture=null;state.tasks.unshift({id:uid('tsk'),title:t,desc:'',priority:'Medium',energy:'Light',due:null,status:'Inbox',important:false,urgent:false,scheduled:false,goalId:null,tags:[],timeSpent:0,subtasks:[],images:[],repeat:'none'});state.events.push({type:'TASK_CREATED',at:Date.now()});persist();toast('Captured to Inbox')}
+/* Voice to text. When a text box or text area has focus, a microphone button appears. Tap it, speak,
+   and the words are typed in at the cursor. Uses the browser's speech recognition where it exists;
+   where it does not, the button stays hidden and the phone keyboard's own microphone still works. */
+(function voiceDictation(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)return;
+  let btn=null,rec=null,target=null,listening=false,heard='';
+  const MIC='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12z" fill="currentColor"/></svg>';
+  const isText=el=>el&&((el.tagName==='INPUT'&&(!el.type||/^(text|search|url|email)$/.test(el.type)))||el.tagName==='TEXTAREA')&&!el.readOnly&&!el.disabled;
+  function ensureBtn(){
+    if(btn)return btn;
+    btn=document.createElement('button');btn.type='button';btn.id='voice-mic';btn.className='voice-mic';btn.hidden=true;
+    btn.setAttribute('aria-label','Dictate into this field');btn.setAttribute('aria-pressed','false');btn.title='Dictate';btn.innerHTML=MIC;
+    btn.addEventListener('pointerdown',e=>e.preventDefault());   // keep focus in the field
+    btn.addEventListener('click',toggle);
+    document.body.appendChild(btn);return btn;
+  }
+  function insertText(el,text){
+    if(!text||!el)return;
+    const v=el.value,s0=el.selectionStart??v.length,e0=el.selectionEnd??s0;
+    const pre=v.slice(0,s0),post=v.slice(e0);
+    let add=(pre&&!/\s$/.test(pre)?' ':'')+text;
+    if(el.maxLength>0){const room=el.maxLength-v.length;add=add.slice(0,Math.max(0,room))}
+    el.value=pre+add+post;
+    const pos=(pre+add).length;el.focus();el.setSelectionRange(pos,pos);
+    el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  function setOn(on){listening=on;const b=ensureBtn();b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));b.title=on?'Listening. Tap to stop':'Dictate'}
+  function start(){
+    if(!isText(target))return;
+    rec=new SR();rec.lang=navigator.language||'en-US';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+    heard='';
+    rec.onresult=e=>{let fin='',interim='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript;else interim+=r[0].transcript}
+      heard+=fin;if(interim)ensureBtn().title='Heard: '+interim};
+    rec.onerror=e=>{const m=e.error==='not-allowed'||e.error==='service-not-allowed'?'Microphone is blocked for this site':e.error==='no-speech'?'Nothing heard. Try again':'Dictation stopped';toast(m)};
+    rec.onend=()=>{setOn(false);insertText(target,heard.trim());heard='';rec=null};
+    try{rec.start();setOn(true)}catch(err){toast('Dictation could not start');rec=null}
+  }
+  function toggle(){if(listening&&rec){rec.stop();return}start()}
+  document.addEventListener('focusin',e=>{if(isText(e.target)){target=e.target;ensureBtn().hidden=false}});
+  document.addEventListener('focusout',()=>{setTimeout(()=>{if(!listening&&btn&&!isText(document.activeElement))btn.hidden=true},150)});
+})();
 function ensureStudyBubble(){let a=document.getElementById('study-bubble');if(!a){a=document.createElement('a');a.id='study-bubble';a.className='study-bubble';a.href='study.html';a.setAttribute('aria-label','Open Study');a.title='Study';a.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5C5 4.4 7.5 4.4 11 6v13c-3.5-1.6-6-1.6-8-.5zM21 5.5C19 4.4 16.5 4.4 13 6v13c3.5-1.6 6-1.6 8-.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>';document.body.appendChild(a)}a.hidden=!betaAck();}
 function render(){ensureStudyBubble();if(isMinimalMode()){renderMinimal();return}parseDeepLink();flushDeepLink();if(rollBudgetCycles())persist();applyTypographyAndTimezone();applyTheme();saveAppearanceSnapshot();const n=nav();const y=lastRoute===n?window.scrollY:0;let c='';if(n==='today')c=viewToday();else if(n==='work')c=viewWork();else if(n==='focus')c=viewFocus();else if(n==='plan')c=viewPlan();else if(n==='more')c=moreIndex();else if(n==='goals')c=viewGoals();else if(n==='life')c=viewLife();else if(n==='money')c=viewMoney();else if(n==='loans')c=viewLoans();else if(n==='invest')c=viewInvest();else if(n==='music')c=(typeof window.viewMusic==='function'?window.viewMusic():'<div class="page"><div class="lead">Music did not load.</div></div>');else if(n==='instruments')c=viewInstruments();else if(n==='journal')c=viewJournal();else if(n==='memory')c=viewMemory();else if(n==='progress')c=viewProgress();else if(n==='rules')c=viewRules();else if(n==='vault')c=viewVault();else if(n==='meditate')c=viewMeditate();else if(n==='calendar')c=viewCalendar();else if(n==='reminders')c=viewReminders();else if(n==='timer')c=viewTimer();else if(n==='convert')c=viewConvert();else if(n==='cards')c=viewCards();else if(n==='studycards')c=viewFlashcards();else if(n==='packing')c=viewPacking();else if(n==='prompts')c=viewPrompts();else if(n==='dog')c=viewDog();else if(n==='study')c=viewStudy();else if(n==='diet')c=(window.DietModule?window.DietModule.view():'<div class="page"><div class="lead">Diet did not load.</div></div>');else if(n==='split'||n.startsWith('split/'))c=splitViewRoute(n);else if(n==='retro')c=viewRetro();else if(n==='timeline')c=viewDayTimeline();else if(n==='settings')c=viewSettings();else if(n==='legal')c=viewLegal();else c=viewToday();document.getElementById('app').innerHTML=!betaAck()?betaScreen():state.vault.locked?lockScreen():renderShell(c);bindDelegatedInteractions();if(!state.focus.active)document.title='AstralSurge OS';lastRoute=n;window.scrollTo(0,y);tickClock();if(document.querySelectorAll)document.querySelectorAll('.heat-wrap').forEach(e=>e.scrollLeft=e.scrollWidth);if(timerHandle)clearInterval(timerHandle);if(state.focus.active)timerHandle=setInterval(tick,1000);refreshStorageHealth()}
 
