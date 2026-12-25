@@ -107,6 +107,9 @@ def test_guitar_strings_are_in_tune_and_ring_out(app_server):
         result = page.evaluate(
             """() => {
               insAudio();
+              // the pluck starts from random noise: seed it so the decay check is repeatable
+              let seed = 12345;
+              Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
               const out = {};
               for (const m of [40, 52, 64, 76]) {
                 const buf = insPluckBuffer(m), x = buf.getChannelData(0), sr = buf.sampleRate;
