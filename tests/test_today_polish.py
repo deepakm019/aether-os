@@ -64,12 +64,12 @@ def run():
         check("capture input and button share a height", abs(cap["ih"] - cap["bh"]) <= 1, str(cap))
         check("capture button sits below the input on phone", cap["below"] and abs(cap["iw"] - cap["bw"]) <= 2, str(cap))
 
-        # Check-in header: its divider sits above the buttons, with no overlap.
+        # Check-in header: the summary row sits above the buttons, with no overlap.
         page.evaluate("() => setCheckinForTest('meal', 60*60*1000)")
         page.wait_for_timeout(200)
-        gap = page.evaluate("""() => { const h=document.querySelector('.checkin-card .panel-header').getBoundingClientRect();
+        gap = page.evaluate("""() => { const h=document.querySelector('.checkin-card > summary').getBoundingClientRect();
             const g=document.querySelector('.checkin-card .ck-buttons').getBoundingClientRect(); return g.top - h.bottom }""")
-        check("check-in buttons start below the header divider", gap >= 12, f"gap={gap}")
+        check("check-in buttons start below the header row", gap >= 6, f"gap={gap}")
 
         # Morning priorities: each row has Subtasks beside Focus.
         page.evaluate("() => { const d=document.querySelector('details.today-more'); if (d) d.open = true; }")
