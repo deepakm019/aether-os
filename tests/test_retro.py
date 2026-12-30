@@ -38,9 +38,14 @@ def _add(page, section, text, horizon=None):
 
 
 def test_wins_improvements_and_actions_flow(app_server):
+    import datetime
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
         page, errors = _open(browser, app_server)
+        # Pin mid-December: short term actions are due on the next review day (15th or month end),
+        # which must fall in the month the calendar shows.
+        page.clock.set_fixed_time(datetime.datetime(2026, 12, 16, 10, 0, tzinfo=datetime.timezone.utc))
+        page.wait_for_timeout(200)
         page.get_by_role("button", name="+ New retro").first.click()
         page.wait_for_timeout(300)
         _add(page, "good", "Standups ran on time")
