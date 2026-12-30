@@ -9441,16 +9441,12 @@ function timelineAlert(){
   if(ex){ex.title=title;return}
   state.reminders.push({id:uid('rem'),title,note:'Open Day timeline to review. Nothing was blocked.',dueAt:new Date().toISOString(),snoozedUntil:null,status:'scheduled',lastNotified:0,createdAt:Date.now(),flagKey:key});
 }
-/* One wind-down reminder per day, 30 minutes before the bedtime target, until sleep is logged. */
+/* Wind-down reminders are off. Clear any still scheduled; habit and task reminders are unaffected. */
 function timelineSyncReminders(){
   if(!Array.isArray(state.reminders))return false;
-  const d=(state.dayLog||{})[today];if(d&&d.sleep)return false;
-  const w=timelineWindows(),at=TimelineRules.toMin(w.bedTarget);if(at===null)return false;
-  const key='winddown:'+today;if(state.reminders.some(r=>r.flagKey===key))return false;
-  const dueMin=at-30;if(dueMin<0)return false;
-  const hh=String(Math.floor(dueMin/60)).padStart(2,'0'),mm=String(dueMin%60).padStart(2,'0');
-  state.reminders.push({id:uid('rem'),title:'Wind down · bedtime target '+w.bedTarget,note:'Start winding down. Log sleep when you wake.',dueAt:new Date(today+'T'+hh+':'+mm).toISOString(),snoozedUntil:null,status:'scheduled',lastNotified:0,createdAt:Date.now(),flagKey:key});
-  return true;
+  const before=state.reminders.length;
+  state.reminders=state.reminders.filter(r=>!(r&&typeof r.flagKey==='string'&&r.flagKey.startsWith('winddown:')&&r.status!=='done'));
+  return state.reminders.length!==before;
 }
 /* A completed task outside work hours is logged as indirect work. Retro actions are life items, not work. */
 function captureWork(task){
