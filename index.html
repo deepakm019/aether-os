@@ -1483,6 +1483,11 @@ button.ds-stat:hover{background:rgba(127,127,127,.08)}
 .checkin-card .panel-header{padding:0 0 12px;margin:0 0 16px;border-bottom:1px solid var(--line);gap:10px;flex-wrap:wrap}
 .checkin-card .panel-header h2{margin:0}
 .checkin-card .ck-buttons{margin-top:0}
+.ck-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
+.ck-foot .ck-more{min-width:0}
+.ck-foot .btn{flex:0 0 auto;white-space:nowrap}
+.checkin-card .ck-foot{margin-top:6px}
+.checkin-card .ck-more summary{padding:4px 0}
 </style>
 <style id="minimal-light">
 /* Scribbles screen: calmer and lighter. Selects get enough height for their text. */
@@ -1540,7 +1545,7 @@ html .minimal-app input.minimal-control[type=date]{height:50px;min-height:50px;p
  .today-more{margin-top:10px}
  .checkin-card{padding:12px!important}
  .checkin-card .ck-buttons{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
- .checkin-card .ck-btn{min-height:52px;padding:6px 4px;font-size:13px;line-height:1.15;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
+ .checkin-card .ck-btn{min-height:48px;padding:5px 4px;font-size:13px;line-height:1.15;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
  .checkin-card .ck-btn small{font-size:11px;opacity:.8}
  .checkin-card .ck-row{padding:6px 0}
  .checkin-card .field-help{font-size:12px;margin:0}
@@ -9977,9 +9982,9 @@ function checkinCardInner(){
  const ws=ckWindows(Date.now());const n=k=>(state.checkins||[]).filter(c=>c.kind===k&&isoDate(new Date(c.at))===today).length;
  const btn=(k,l)=>`<button class="btn ck-btn" onclick="logCheckin('${k}')">${l}<small>${n(k)} today</small></button>`;
  startCheckinTicker();
- return `<div class="panel-header"><h2>Check-ins</h2><button class="btn mini ghost" onclick="undoCheckin()">Undo last</button></div><div class="ck-buttons">${btn('meal','Meal')}${btn('snack','Snack')}${btn('water','Water')}<button class="btn ck-btn" onclick="openWorkoutCheckin()">Workout<small>${n('workout')} today</small></button></div><div class="ck-slot" id="ck-slot">${ckSlotHtml()}</div>${ckAllHtml(ws)}`
+ return `<div class="ck-buttons">${btn('meal','Meal')}${btn('snack','Snack')}${btn('water','Water')}<button class="btn ck-btn" onclick="openWorkoutCheckin()">Workout<small>${n('workout')} today</small></button></div><div class="ck-slot" id="ck-slot">${ckSlotHtml()}</div>${ckAllHtml(ws)}`
 }
-function ckAllHtml(ws){const rows=ws.slice(0,6).map(w=>`<div class="ck-row"><div style="min-width:0"><b>${esc(w.title)}</b><span class="ck-note">${esc(w.note||'')}</span></div><span class="ck-timer" data-ck-at="${w.at}">${ckRemain(w.at,Date.now())}</span></div>`).join('')||'<div class="field-help">Log a meal, water or workout to start its timer.</div>';return `<details class="ck-more"><summary>All windows · ${Math.min(ws.length,6)}</summary><div class="ck-next">${rows}</div></details>`}
+function ckAllHtml(ws){const rows=ws.slice(0,6).map(w=>`<div class="ck-row"><div style="min-width:0"><b>${esc(w.title)}</b><span class="ck-note">${esc(w.note||'')}</span></div><span class="ck-timer" data-ck-at="${w.at}">${ckRemain(w.at,Date.now())}</span></div>`).join('')||'<div class="field-help">Log a meal, water or workout to start its timer.</div>';return `<div class="ck-foot"><details class="ck-more"><summary>All windows · ${Math.min(ws.length,6)}</summary><div class="ck-next">${rows}</div></details><button class="btn mini ghost" type="button" onclick="undoCheckin()">Undo last</button></div>`}
 function refreshCheckinCard(){const el=document.getElementById('ck-card');if(el)el.innerHTML=checkinCardInner()}
 function logCheckin(kind,extra={}){
  if(!CK_KINDS[kind])return;
