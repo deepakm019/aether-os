@@ -10139,7 +10139,7 @@ window.__calc={expr:'',ans:null,done:false};
 function onTodayScreen(){return (location.hash.replace(/^#\/?/,'').split('?')[0]||'today')==='today'}
 function syncToolDock(){
  const d=document.getElementById('tool-dock');
- if(isMinimalMode()){if(d)d.remove();const f=document.getElementById('tool-float');if(f)f.hidden=true;return}
+ if(isMinimalMode()||nav()==='music'){if(d)d.remove();const f=document.getElementById('tool-float');if(f)f.hidden=true;return}
  ensureToolDock();
  refreshToolThemeTile();
 }
