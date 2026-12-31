@@ -1434,7 +1434,7 @@ button.ds-stat:hover{background:rgba(127,127,127,.08)}
 .quick-actions:has(> .btn:nth-child(3)) .btn{font-size:13px;padding:8px 6px}
 
 /* Tools dock and floating tool card */
-.tool-dock{position:fixed;right:14px;bottom:calc(156px + env(safe-area-inset-bottom,0px));z-index:45;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+.tool-dock{position:fixed;right:14px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:45;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
 .tool-dock-handle{pointer-events:auto}
 @media (min-width:981px){.tool-dock{right:24px;bottom:88px}}
 .tool-dock-handle{display:flex;align-items:center;gap:8px;height:48px;padding:0 16px 0 13px;border-radius:24px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:600 14px system-ui,sans-serif;cursor:pointer;box-shadow:0 8px 18px rgba(0,0,0,.3)}
@@ -1442,10 +1442,12 @@ button.ds-stat:hover{background:rgba(127,127,127,.08)}
 .tool-dock.open .tool-dock-handle svg{transform:rotate(90deg)}
 .tool-dock-tiles{display:flex;flex-direction:column;align-items:flex-end;gap:6px;transform-origin:bottom right;opacity:0;transform:translateY(14px) scaleY(.7);pointer-events:none;transition:opacity .22s ease,transform .32s cubic-bezier(.2,.8,.2,1)}
 .tool-dock.open .tool-dock-tiles{opacity:1;transform:none;pointer-events:auto}
-.tool-dock .tool-tile{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;width:auto;min-width:160px;padding:9px 14px;animation:none;transform:translateZ(10px);transition-delay:calc(var(--i,0)*45ms)}
+.tool-dock .tool-tile{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;width:auto;min-width:172px;padding:7px 16px 7px 7px;border-radius:999px;animation:none;transform:translateZ(10px);transition-delay:calc(var(--i,0)*45ms);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.tool-dock .tool-glyph{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(127,127,127,.16);background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent);font-size:15px;line-height:1}
+.tool-dock .theme-tile .tool-glyph{color:var(--amber,var(--accent))}
 .tool-dock .tool-tile:hover,.tool-dock .tool-tile:focus-visible{transform:translateZ(20px)}
 .tool-dock .tool-blurb{display:none}
-.tool-dock .tool-glyph{font-size:18px;width:20px;text-align:center}
+.tool-dock .tool-name{font-weight:600;letter-spacing:.01em}
 .tool-dock .tool-name{font-size:13px;text-align:left}
 .tool-dock .tool-tile.active{outline:2px solid var(--accent);outline-offset:2px}
 .tool-float{position:fixed;right:12px;top:calc(76px + env(safe-area-inset-top,0px));width:min(340px,calc(100vw - 24px));z-index:46;resize:both;overflow:auto;min-width:260px;min-height:220px;max-width:calc(100vw - 16px);max-height:calc(100vh - 96px);transform-origin:top right;animation:paneFlip .5s cubic-bezier(.2,.8,.2,1) backwards}
@@ -10132,18 +10134,19 @@ function dayStripHtml(f,pendingHabits,meals,late){
   `</div></section>`;
 }
 /* Tools dock: a small dock on every screen. Hover it on a computer, tap it on a phone. A tool opens as a floating card with no backdrop, so the page stays readable while you calculate. Voice notes save to Notes. */
-const TOOL_TILES=[{id:'calc',name:'Calculator',glyph:'÷',blurb:'Quick sums'},{id:'convert',name:'Converter',glyph:'⇄',blurb:'Units'},{id:'timer',name:'Timer',glyph:'◷',blurb:'Countdown'},{id:'stopwatch',name:'Stopwatch',glyph:'◔',blurb:'Laps and time'},{id:'breathe',name:'Breathing',glyph:'○',blurb:'Guided breathing'},{id:'pomodoro',name:'Pomodoro',glyph:'◍',blurb:'25 min focus, 5 min break'},{id:'torch',name:'Torch',glyph:'✦',blurb:'Flashlight or screen light'},{id:'compass',name:'Compass',glyph:'◎',blurb:'Heading from the sensor'},{id:'voice',name:'Voice note',glyph:'●',blurb:'Speak, then save to Notes'},{id:'study',name:'Study',glyph:'▣',blurb:'Open study cards'}];
+const TOOL_TILES=[{id:'calc',name:'Calculator',glyph:'÷',blurb:'Quick sums'},{id:'convert',name:'Converter',glyph:'⇄',blurb:'Units'},{id:'timer',name:'Timer',glyph:'◷',blurb:'Countdown'},{id:'stopwatch',name:'Stopwatch',glyph:'◔',blurb:'Laps and time'},{id:'breathe',name:'Breathing',glyph:'○',blurb:'Guided breathing'},{id:'pomodoro',name:'Pomodoro',glyph:'◍',blurb:'25 min focus, 5 min break'},{id:'torch',name:'Torch',glyph:'✦',blurb:'Flashlight or screen light'},{id:'compass',name:'Compass',glyph:'◎',blurb:'Heading from the sensor'},{id:'voice',name:'Voice note',glyph:'●',blurb:'Speak, then save to Notes'},{id:'study',name:'Study',glyph:'▣',blurb:'Open study cards'},{id:'theme',name:'Theme',glyph:'◐',blurb:'Switch dark or light'}];
 window.__calc={expr:'',ans:null,done:false};
 function onTodayScreen(){return (location.hash.replace(/^#\/?/,'').split('?')[0]||'today')==='today'}
 function syncToolDock(){
  const d=document.getElementById('tool-dock');
  if(isMinimalMode()){if(d)d.remove();const f=document.getElementById('tool-float');if(f)f.hidden=true;return}
  ensureToolDock();
+ refreshToolThemeTile();
 }
 function ensureToolDock(){
  if(document.getElementById('tool-dock'))return;
  const d=document.createElement('div');d.id='tool-dock';d.className='tool-dock';
- d.innerHTML=`<div class="tool-dock-tiles" onpointermove="toolsTilt(event)" onpointerleave="toolsTilt()">${TOOL_TILES.map((t,i)=>`<button type="button" class="tool-tile" data-tool="${t.id}" style="--i:${i}" onclick="openTool('${t.id}')" aria-label="${t.name}"><span class="tool-glyph">${t.glyph}</span><span class="tool-name">${t.name}</span></button>`).join('')}</div><button type="button" class="tool-dock-handle" aria-label="Tools" aria-expanded="false" onclick="toolDockTap()"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Tools</span></button>`;
+ d.innerHTML=`<div class="tool-dock-tiles" onpointermove="toolsTilt(event)" onpointerleave="toolsTilt()">${TOOL_TILES.map((t,i)=>`<button type="button" class="tool-tile${t.id==='theme'?' theme-tile':''}" data-tool="${t.id}" style="--i:${i}" onclick="openTool('${t.id}')" aria-label="${t.name}"><span class="tool-glyph">${t.glyph}</span><span class="tool-name">${t.name}</span></button>`).join('')}</div><button type="button" class="tool-dock-handle" aria-label="Tools" aria-expanded="false" onclick="toolDockTap()"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Tools</span></button>`;
  document.body.appendChild(d);
  const hTile=d.querySelector('.tool-dock-handle'),tTiles=d.querySelector('.tool-dock-tiles');let closeT=null;
  const openNow=()=>{clearTimeout(closeT);d.dataset.hover='1';toolDockToggle(true)},closeLater=()=>{closeT=setTimeout(()=>{d.dataset.hover='';toolDockToggle(false)},350)};
@@ -10157,7 +10160,19 @@ function toolDockToggle(force){const d=document.getElementById('tool-dock');if(!
 function openTools(){ensureToolDock();toolDockToggle(true)}
 function toolDockTap(){const d=document.getElementById('tool-dock');if(!d)return;if(d.dataset.hover==='1')return;toolDockToggle()}
 function toolsTilt(ev){const g=(ev&&ev.currentTarget)||document.querySelector('.tool-dock-tiles');if(!g)return;if(!ev||!ev.clientX){g.style.setProperty('--rx','0deg');g.style.setProperty('--ry','0deg');return}const r=g.getBoundingClientRect();const x=(ev.clientX-r.left)/r.width-.5,y=(ev.clientY-r.top)/r.height-.5;g.style.setProperty('--ry',(x*16).toFixed(1)+'deg');g.style.setProperty('--rx',(-y*12).toFixed(1)+'deg')}
+// Dark/light shortcut. Also moves the font to the mode's default, but only when the font is still a default.
+const TOOL_MODE_FONT={Dark:'system',Light:'humanist'};
+function toolIsLight(){return document.documentElement.getAttribute('data-theme')==='light'}
+function refreshToolThemeTile(){const b=document.querySelector('#tool-dock .tool-tile[data-tool="theme"] .tool-name');if(b)b.textContent=toolIsLight()?'Dark mode':'Light mode'}
+function toggleToolTheme(){
+ const st=state.settings||{};const from=toolIsLight()?'Light':'Dark',to=from==='Light'?'Dark':'Light';
+ const font=st.font||'system';
+ setSetting('theme',to);
+ if(font==='system'||font===TOOL_MODE_FONT[from])setSetting('font',TOOL_MODE_FONT[to]);
+ toolDockToggle(false);refreshToolThemeTile();
+}
 function openTool(id){
+ if(id==='theme'){toggleToolTheme();return}
  if(id==='study'){location.href='study.html';return}
  ensureToolDock();
  const f=document.getElementById('tool-float'),p=document.getElementById('tool-pane');if(!f||!p)return;

@@ -28,7 +28,7 @@ def test_tools_tray_calculator_and_voice_note_save(app_server):
         page.wait_for_timeout(300)
         page.locator("#tool-dock .tool-dock-handle").click()
         page.wait_for_timeout(400)
-        assert page.locator("#tool-dock .tool-tile").count() == 10
+        assert page.locator("#tool-dock .tool-tile").count() == 11
         page.locator("#tool-dock .tool-tile").first.click()
         page.wait_for_timeout(300)
         for k in ["7", "×", "6", "="]:
