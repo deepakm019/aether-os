@@ -1491,6 +1491,9 @@ button.ds-stat:hover{background:rgba(127,127,127,.08)}
 .ck-rule{display:grid;gap:4px}
 .ck-rule span{display:flex;justify-content:space-between;gap:8px;font-size:13px}
 .ck-rule input{width:100%}
+.ck-panel{padding-bottom:18px}
+.ck-panel .field-help{padding:0 16px;margin-top:10px}
+.ck-panel .ck-rules{padding:0 16px;margin-top:14px;gap:16px}
 .checkin-card .panel-header{padding:0 0 12px;margin:0 0 16px;border-bottom:1px solid var(--line);gap:10px;flex-wrap:wrap}
 .checkin-card .panel-header h2{margin:0}
 .checkin-card .ck-buttons{margin-top:0}
@@ -10033,7 +10036,7 @@ function tickCheckins(){
  if(now-ckCardAt>=30000){ckCardAt=now;refreshCheckinCard()}
  ckDueCheck(now);
 }
-function checkinRulesPanel(){const r=ckRules();return `<section class="section panel"><div class="panel-header"><h2>Check-in windows</h2><button class="btn mini ghost" onclick="resetCheckinRules()">Reset</button></div><div class="field-help">Each slider sets how long to wait before the next activity of that kind. Changes apply immediately.</div><div class="ck-rules">${CK_RULE_DEFS.map(x=>`<label class="ck-rule"><span>${x[1]} <b id="ckv-${x[0]}">${ckFmt(x[0],r[x[0]])}</b></span><input type="range" min="${x[3]}" max="${x[4]}" step="${x[5]}" value="${r[x[0]]}" oninput="ckRuleInput('${x[0]}',this.value)" onchange="setCheckinRule('${x[0]}',this.value)"></label>`).join('')}</div></section>`}
+function checkinRulesPanel(){const r=ckRules();return `<section class="section panel ck-panel"><div class="panel-header"><h2>Check-in windows</h2><button class="btn mini ghost" onclick="resetCheckinRules()">Reset</button></div><div class="field-help">Each slider sets how long to wait before the next activity of that kind. Changes apply immediately.</div><div class="ck-rules">${CK_RULE_DEFS.map(x=>`<label class="ck-rule"><span>${x[1]} <b id="ckv-${x[0]}">${ckFmt(x[0],r[x[0]])}</b></span><input type="range" min="${x[3]}" max="${x[4]}" step="${x[5]}" value="${r[x[0]]}" oninput="ckRuleInput('${x[0]}',this.value)" onchange="setCheckinRule('${x[0]}',this.value)"></label>`).join('')}</div></section>`}
 function ckRuleInput(k,v){const el=document.getElementById('ckv-'+k);if(el)el.textContent=ckFmt(k,v)}
 function setCheckinRule(k,v){state.checkinRules=(state.checkinRules&&typeof state.checkinRules==='object')?state.checkinRules:{};state.checkinRules[k]=Number(v);persist();ckRuleInput(k,v);refreshCheckinCard()}
 function resetCheckinRules(){state.checkinRules={};persist();render();toast('Check-in windows reset')}
